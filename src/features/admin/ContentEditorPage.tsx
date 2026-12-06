@@ -141,7 +141,7 @@ export function ContentEditorPage() {
                         <Field label="Headline"><input className={controlClass()} value={slide.title} onChange={(event) => patch({ title: event.target.value })} /></Field>
                         <Field label="Description"><textarea className="mt-2 min-h-16 w-full rounded-md border border-line px-2 py-2 text-sm" value={slide.subtitle} onChange={(event) => patch({ subtitle: event.target.value })} /></Field>
                         <Field label="Button label"><input className={controlClass()} value={slide.buttonLabel} onChange={(event) => patch({ buttonLabel: event.target.value })} /></Field>
-                        <Field label="Button destination" hint="Use a #anchor on the preview, such as #featured-products."><input className={controlClass()} value={slide.buttonHref} onChange={(event) => patch({ buttonHref: event.target.value })} /></Field>
+                        <Field label="Button destination" hint="Use a path like /collections or a #anchor on the preview."><input className={controlClass()} value={slide.buttonHref} onChange={(event) => patch({ buttonHref: event.target.value })} /></Field>
                       </div>
                     )
                   })}

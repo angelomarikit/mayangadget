@@ -718,7 +718,7 @@ export function createSeed(): DemoState {
 
   const heroImage = '/brand/hero-banner-full.png'
   const heroSlides = [
-    { eyebrow: '', title: '', subtitle: '', buttonLabel: 'Shop Now', buttonHref: '#featured-products', image: heroImage, tint: '#081f69' },
+    { eyebrow: '', title: '', subtitle: '', buttonLabel: 'Shop Now', buttonHref: '/collections', image: heroImage, tint: '#081f69' },
   ]
 
   return {

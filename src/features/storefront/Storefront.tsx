@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { CustomerMoments, FiveStars } from './CustomerMoments'
 import { StoreChrome } from './StoreChrome'
@@ -18,6 +18,39 @@ function headline(title: string) {
     <>
       {words.join(' ')} <span className="text-brand">{last}</span>
     </>
+  )
+}
+
+/** Hero “Shop now” and legacy #featured-products anchors → full collections listing. */
+function normalizeShopCtaHref(href: string | undefined) {
+  const trimmed = (href ?? '').trim()
+  if (!trimmed || trimmed === '#featured-products') return '/collections'
+  return trimmed
+}
+
+function StoreCtaLink({
+  href,
+  className,
+  children,
+  preview,
+}: {
+  href: string | undefined
+  className: string
+  children: ReactNode
+  preview: boolean
+}) {
+  const dest = normalizeShopCtaHref(href)
+  if (dest.startsWith('/') && !preview) {
+    return (
+      <Link to={dest} className={className} onClick={(event) => event.stopPropagation()}>
+        {children}
+      </Link>
+    )
+  }
+  return (
+    <a href={dest} className={className} onClick={(event) => event.stopPropagation()}>
+      {children}
+    </a>
   )
 }
 
@@ -162,9 +195,13 @@ export function StorefrontPreview({
               {!current.title ? <h1 className="sr-only">Mayan Gadget</h1> : null}
               <img src={current.image || '/brand/hero-banner-full.png'} alt="Skyro, PayJoy, Salmon, and PalmPay beside smartphones and earbuds. Visit our branches in Davao City and Digos City." width={2172} height={724} className="block h-auto w-full" />
               {current.buttonLabel && !copy ? (
-                <a href={current.buttonHref || '#featured-products'} className="absolute left-[5%] top-[46%] inline-flex h-8 items-center rounded-md bg-brand px-3 text-xs font-semibold text-white shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:h-11 sm:px-5 sm:text-sm" onClick={(event) => event.stopPropagation()}>
+                <StoreCtaLink
+                  href={current.buttonHref}
+                  preview={Boolean(onSelect)}
+                  className="absolute left-[5%] top-[46%] inline-flex h-8 items-center rounded-md bg-brand px-3 text-xs font-semibold text-white shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:h-11 sm:px-5 sm:text-sm"
+                >
                   {current.buttonLabel}
-                </a>
+                </StoreCtaLink>
               ) : null}
               {copy ? (
                 <div className="relative z-10 bg-[#e8eef6] px-4 py-6 sm:px-6 lg:px-12 xl:px-16">
@@ -173,9 +210,13 @@ export function StorefrontPreview({
                     <h1 className="mt-2 text-[2rem] font-semibold leading-[1.12] tracking-tight text-brand-dark sm:text-[2.25rem] lg:text-[3.5rem] xl:text-[4rem]">{headline(current.title)}</h1>
                     <p className="mt-3 max-w-md text-sm leading-6 text-brand-dark sm:text-base">{current.subtitle}</p>
                     {current.buttonLabel ? (
-                      <a href={current.buttonHref} className="mt-5 inline-flex h-11 items-center rounded-md bg-brand px-5 text-sm font-semibold text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" onClick={(event) => event.stopPropagation()}>
+                      <StoreCtaLink
+                        href={current.buttonHref}
+                        preview={Boolean(onSelect)}
+                        className="mt-5 inline-flex h-11 items-center rounded-md bg-brand px-5 text-sm font-semibold text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                      >
                         {current.buttonLabel}
-                      </a>
+                      </StoreCtaLink>
                     ) : null}
                     {section.slides.length > 1 ? (
                       <div className="mt-4 flex gap-2">

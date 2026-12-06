@@ -4,7 +4,7 @@ import { customerPhotos } from '../content/customerPhotos'
 import { defaultJntRates, defaultLbcRates } from '../domain/shipping'
 
 const heroSlides = [
-  { eyebrow: '', title: '', subtitle: '', buttonLabel: 'Shop Now', buttonHref: '#featured-products', image: '/brand/hero-banner-full.png', tint: '#081f69' },
+  { eyebrow: '', title: '', subtitle: '', buttonLabel: 'Shop Now', buttonHref: '/collections', image: '/brand/hero-banner-full.png', tint: '#081f69' },
 ]
 
 function homepageSections(): DemoState['sectionDraft'] {
