@@ -32,7 +32,8 @@ import { createEmptyState } from './emptyState'
 import { createSeed } from './seed'
 import { useAuth } from '../auth/AuthProvider'
 import { isSupabaseConfigured } from '../lib/supabase/client'
-import { loadStoreStateFromSupabase, pushPlacedOrder, saveStoreStateToSupabase } from '../lib/supabase/storeState'
+import { describeSupabaseError } from '../lib/supabase/errors'
+import { loadStoreStateFromSupabase, pushPlacedOrder, saveCatalogToSupabase, saveStoreStateToSupabase } from '../lib/supabase/storeState'
 
 const STORAGE_KEY = 'mayan-gadget-v5'
 
@@ -321,12 +322,12 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     if (!isSupabaseConfigured() || !auth.session || !auth.isAdmin) return
     if (saveTimer.current) window.clearTimeout(saveTimer.current)
     saveTimer.current = window.setTimeout(() => {
-      void saveStoreStateToSupabase(state).catch(() => {
+      void saveStoreStateToSupabase(state).catch((error) => {
         setToasts((current) => [
           ...current,
           {
             id: crypto.randomUUID(),
-            message: 'Could not sync to the database. The live store may be missing your latest catalog changes.',
+            message: `Could not sync to the database. ${describeSupabaseError(error)}`,
             tone: 'error',
           },
         ])
@@ -376,8 +377,8 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     const at = () => new Date().toISOString()
     const pushCatalog = (next: DemoState) => {
       if (!isSupabaseConfigured() || !auth.session || !auth.isAdmin) return
-      void saveStoreStateToSupabase(next).catch(() => {
-        notify('Could not sync to the database. The live store may not show this product yet.', 'error')
+      void saveCatalogToSupabase(next).catch((error) => {
+        notify(`Could not sync catalog: ${describeSupabaseError(error)}`, 'error')
       })
     }
     return {

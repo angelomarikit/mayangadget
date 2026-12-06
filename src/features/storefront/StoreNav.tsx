@@ -41,6 +41,8 @@ export function StoreNav({
     )
   }
 
+  if (links.length === 0) return null
+
   return (
     <nav className="bg-brand text-white" aria-label="Store">
       <div className="flex items-center justify-between px-3 py-2 md:hidden">

@@ -104,14 +104,15 @@ export async function fetchDemoState(admin: boolean): Promise<DemoState> {
   const sectionDraft = sectionRows.length ? sectionBlocks(sectionRows, 'draft') : empty.sectionDraft
   const sectionPublished = sectionRows.length ? sectionBlocks(sectionRows, 'published') : empty.sectionPublished
 
-  const navigation =
-  navigationRes.data?.map((row) => ({
-    id: row.id,
-    menu: row.menu as 'header' | 'footer',
-    label: row.label,
-    href: row.href,
-    visible: row.visible,
-  })) ?? empty.navigation
+  const navigation = navigationRes.data?.length
+    ? navigationRes.data.map((row) => ({
+        id: row.id,
+        menu: row.menu as 'header' | 'footer',
+        label: row.label,
+        href: row.href,
+        visible: row.visible,
+      }))
+    : empty.navigation
 
   const variantsByProduct = new Map<string, Variant[]>()
   for (const row of variantsRes.data ?? []) {

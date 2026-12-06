@@ -4,18 +4,23 @@ import { ensureStoredImage } from './media'
 
 async function splitImage(bucket: string, pathPrefix: string, value: string) {
   if (!value) return { path: '', url: '' }
-  if (value.startsWith('data:image/')) {
-    const stored = await ensureStoredImage(bucket, `${pathPrefix}-${crypto.randomUUID()}.webp`, value)
-    return { path: stored.path, url: stored.url }
+  try {
+    if (value.startsWith('data:image/')) {
+      const stored = await ensureStoredImage(bucket, `${pathPrefix}-${crypto.randomUUID()}.webp`, value)
+      return { path: stored.path, url: stored.url }
+    }
+    if (value.includes('/storage/v1/object/public/')) {
+      const tail = value.split('/storage/v1/object/public/')[1] ?? ''
+      const slash = tail.indexOf('/')
+      const path = slash >= 0 ? tail.slice(slash + 1) : ''
+      return { path, url: value }
+    }
+    if (value.startsWith('/')) return { path: '', url: value }
+    return { path: value, url: '' }
+  } catch {
+    if (value.startsWith('/') || value.startsWith('http')) return { path: '', url: value }
+    return { path: '', url: '' }
   }
-  if (value.includes('/storage/v1/object/public/')) {
-    const tail = value.split('/storage/v1/object/public/')[1] ?? ''
-    const slash = tail.indexOf('/')
-    const path = slash >= 0 ? tail.slice(slash + 1) : ''
-    return { path, url: value }
-  }
-  if (value.startsWith('/')) return { path: '', url: value }
-  return { path: value, url: '' }
 }
 
 async function persistSettings(state: DemoState) {
@@ -73,27 +78,31 @@ async function persistSections(state: DemoState) {
 async function persistNavigation(state: DemoState) {
   const db = supabase()
   if (!db) return
-  const { error: deleteError } = await db.from('navigation_items').delete().not('id', 'is', null)
-  if (deleteError) throw deleteError
-  if (state.navigation.length === 0) return
-  const { error } = await db.from('navigation_items').insert(
-    state.navigation.map((item, index) => ({
+  const keepIds = new Set(state.navigation.map((item) => item.id))
+  for (const [index, item] of state.navigation.entries()) {
+    const { error } = await db.from('navigation_items').upsert({
       id: item.id,
       menu: item.menu,
       label: item.label,
       href: item.href,
       visible: item.visible,
       sort_order: index,
-    })),
-  )
-  if (error) throw error
+    })
+    if (error) throw error
+  }
+  const { data: existing } = await db.from('navigation_items').select('id')
+  const removeIds = (existing ?? []).map((row) => row.id).filter((id) => !keepIds.has(id))
+  if (removeIds.length) {
+    const { error: deleteError } = await db.from('navigation_items').delete().in('id', removeIds)
+    if (deleteError) throw deleteError
+  }
 }
 
 async function persistCatalog(state: DemoState) {
   const db = supabase()
   if (!db) return
 
-  for (const collection of state.collections) {
+  for (const [collectionIndex, collection] of state.collections.entries()) {
     const image = await splitImage('collections', `covers/${collection.id}`, collection.image)
     const { error } = await db.from('collections').upsert({
       id: collection.id,
@@ -106,6 +115,7 @@ async function persistCatalog(state: DemoState) {
       published: collection.published,
       seo_title: collection.seoTitle,
       seo_description: collection.seoDescription,
+      sort_order: collectionIndex + 1,
       updated_at: new Date().toISOString(),
     })
     if (error) throw error
@@ -485,6 +495,12 @@ async function persistRest(state: DemoState) {
     )
     if (error) throw error
   }
+}
+
+/** Catalog + settings only — used after product/collection saves so a navigation wipe cannot block sync. */
+export async function persistCatalogState(state: DemoState): Promise<void> {
+  await persistSettings(state)
+  await persistCatalog(state)
 }
 
 export async function persistDemoState(state: DemoState): Promise<void> {

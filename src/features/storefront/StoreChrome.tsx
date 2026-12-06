@@ -4,17 +4,12 @@ import { storeBranches } from '../../content/branches'
 import { useDemo } from '../../demo/DemoProvider'
 import { StoreNav } from './StoreNav'
 import { StoreSearch } from './StoreSearch'
+import { buildStoreNavLinks } from './storeNavLinks'
 
 export function StoreChrome({ children }: { children: ReactNode }) {
   const { state } = useDemo()
   const count = (state.cart ?? []).reduce((sum, line) => sum + line.quantity, 0)
-  const navLinks = [
-    { id: 'nav_home', label: 'Home', href: '/', internal: true },
-    { id: 'nav_collections', label: 'Collections', href: '/collections', internal: true },
-    ...state.navigation
-      .filter((item) => item.menu === 'header' && item.visible)
-      .map((item) => ({ id: item.id, label: item.label, href: item.href, internal: item.href.startsWith('/') })),
-  ]
+  const navLinks = buildStoreNavLinks(state)
   return (
     <div className="min-h-screen bg-white text-ink">
       <header className="border-b border-line bg-white">

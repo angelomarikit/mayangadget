@@ -1,15 +1,34 @@
 import { fetchDemoState } from './fetchDemoState'
-import { persistDemoState, pushPlacedOrder } from './persistDemoState'
+import { describeSupabaseError } from './errors'
+import { persistCatalogState, persistDemoState, pushPlacedOrder } from './persistDemoState'
 import { supabase } from './client'
 
-export { fetchDemoState, persistDemoState, pushPlacedOrder }
+export { fetchDemoState, persistCatalogState, persistDemoState, pushPlacedOrder, describeSupabaseError }
 
 export async function loadStoreStateFromSupabase(admin: boolean) {
   return fetchDemoState(admin)
 }
 
 export async function saveStoreStateToSupabase(state: Parameters<typeof persistDemoState>[0]) {
+  const db = supabase()
+  if (!db) return
+  const { data, error: sessionError } = await db.auth.getSession()
+  if (sessionError) throw sessionError
+  if (!data.session) {
+    throw new Error('You are not signed in. Open /admin/login, sign in, then save again.')
+  }
   return persistDemoState(state)
+}
+
+export async function saveCatalogToSupabase(state: Parameters<typeof persistCatalogState>[0]) {
+  const db = supabase()
+  if (!db) return
+  const { data, error: sessionError } = await db.auth.getSession()
+  if (sessionError) throw sessionError
+  if (!data.session) {
+    throw new Error('You are not signed in. Open /admin/login, sign in, then save again.')
+  }
+  return persistCatalogState(state)
 }
 
 export async function fetchIsAdmin(userId: string): Promise<boolean | 'error'> {

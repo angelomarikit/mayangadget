@@ -55,3 +55,7 @@ grant select, insert, update, delete on public.user_roles to authenticated;
 
 grant execute on function public.is_admin() to anon, authenticated;
 grant execute on function public.current_user_is_admin() to anon, authenticated;
+
+grant usage on schema storage to anon, authenticated;
+grant select on storage.objects to anon, authenticated;
+grant insert, update, delete on storage.objects to authenticated;

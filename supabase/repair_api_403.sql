@@ -65,3 +65,25 @@ as $$
 $$;
 
 grant execute on function public.current_user_is_admin() to anon, authenticated;
+
+-- Storage API (product photo uploads)
+grant usage on schema storage to anon, authenticated;
+grant select on storage.objects to anon, authenticated;
+grant insert, update, delete on storage.objects to authenticated;
+
+-- Restore menu if a failed sync wiped navigation_items
+insert into public.navigation_items (id, menu, label, href, visible, sort_order) values
+  ('nav_phones', 'header', 'Smartphones', '/collections/smartphones', true, 1),
+  ('nav_wholesale', 'header', 'Wholesale', '/wholesale', true, 2),
+  ('nav_tablets', 'header', 'Tablets', '/collections/tablets', true, 3),
+  ('nav_audio', 'header', 'Audio', '/collections/audio', true, 4),
+  ('nav_wear', 'header', 'Wearables', '/collections/wearables', true, 5),
+  ('nav_about', 'footer', 'About', '/pages/about', true, 1),
+  ('nav_contact', 'footer', 'Contact', '/pages/contact', true, 2),
+  ('nav_faq', 'footer', 'FAQ', '/pages/faq', true, 3)
+on conflict (id) do update set
+  menu = excluded.menu,
+  label = excluded.label,
+  href = excluded.href,
+  visible = excluded.visible,
+  sort_order = excluded.sort_order;

@@ -10,6 +10,7 @@ import type { DeviceKind, Product, SectionBlock } from '../../domain/types'
 import { useDemo } from '../../demo/DemoProvider'
 import { StoreNav } from './StoreNav'
 import { StoreSearch } from './StoreSearch'
+import { buildStoreNavLinks } from './storeNavLinks'
 
 function headline(title: string) {
   const words = title.trim().split(/\s+/)
@@ -165,12 +166,7 @@ export function StorefrontPreview({
                 </div>
               </div>
               <div onClick={(event) => event.stopPropagation()}>
-                <StoreNav
-                  preview={Boolean(onSelect)}
-                  links={state.navigation
-                    .filter((item) => item.menu === 'header' && item.visible)
-                    .map((item) => ({ id: item.id, label: item.label, href: item.href, internal: item.href.startsWith('/') }))}
-                />
+                <StoreNav preview={Boolean(onSelect)} links={buildStoreNavLinks(state)} />
               </div>
               <div className="flex gap-2 overflow-x-auto border-b border-line bg-white px-3 py-2 sm:px-6 lg:px-8" aria-label="iPhone generations">
                 {['iPhone 18', 'iPhone 17', 'iPhone 16', 'iPhone 15', 'iPhone 14', 'iPhone 13', 'iPhone 12', 'iPhone 11', 'iPhone SE', 'iPhone X'].map((generation) => (
