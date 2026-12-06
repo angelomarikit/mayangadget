@@ -7,6 +7,7 @@ import { formatMoney } from '../../domain/commerce'
 import { placeholderPhonePhoto } from './phonePhotos'
 import type { DeviceKind, Product, SectionBlock } from '../../domain/types'
 import { useDemo } from '../../demo/DemoProvider'
+import { StoreNav } from './StoreNav'
 import { StoreSearch } from './StoreSearch'
 
 function headline(title: string) {
@@ -129,15 +130,14 @@ export function StorefrontPreview({
                   </div>
                 </div>
               </div>
-              <nav className="flex w-full gap-1 overflow-x-auto bg-brand px-3 text-sm font-medium uppercase tracking-wide text-white sm:px-6 lg:px-8" aria-label="Store">
-                {state.navigation.filter((item) => item.menu === 'header' && item.visible).map((item) => (
-                  item.href.startsWith('/') && !onSelect ? (
-                    <Link key={item.id} to={item.href} className="shrink-0 px-3 py-2.5 hover:bg-white/10" onClick={(event) => event.stopPropagation()}>{item.label}</Link>
-                  ) : (
-                    <a key={item.id} href={item.href} className="shrink-0 px-3 py-2.5 hover:bg-white/10">{item.label}</a>
-                  )
-                ))}
-              </nav>
+              <div onClick={(event) => event.stopPropagation()}>
+                <StoreNav
+                  preview={Boolean(onSelect)}
+                  links={state.navigation
+                    .filter((item) => item.menu === 'header' && item.visible)
+                    .map((item) => ({ id: item.id, label: item.label, href: item.href, internal: item.href.startsWith('/') }))}
+                />
+              </div>
               <div className="flex gap-2 overflow-x-auto border-b border-line bg-white px-3 py-2 sm:px-6 lg:px-8" aria-label="iPhone generations">
                 {['iPhone 18', 'iPhone 17', 'iPhone 16', 'iPhone 15', 'iPhone 14', 'iPhone 13', 'iPhone 12', 'iPhone 11', 'iPhone SE', 'iPhone X'].map((generation) => (
                   <button

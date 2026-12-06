@@ -2,11 +2,19 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { storeBranches } from '../../content/branches'
 import { useDemo } from '../../demo/DemoProvider'
+import { StoreNav } from './StoreNav'
 import { StoreSearch } from './StoreSearch'
 
 export function StoreChrome({ children }: { children: ReactNode }) {
   const { state } = useDemo()
   const count = (state.cart ?? []).reduce((sum, line) => sum + line.quantity, 0)
+  const navLinks = [
+    { id: 'nav_home', label: 'Home', href: '/', internal: true },
+    { id: 'nav_collections', label: 'Collections', href: '/collections', internal: true },
+    ...state.navigation
+      .filter((item) => item.menu === 'header' && item.visible)
+      .map((item) => ({ id: item.id, label: item.label, href: item.href, internal: item.href.startsWith('/') })),
+  ]
   return (
     <div className="min-h-screen bg-white text-ink">
       <header className="border-b border-line bg-white">
@@ -18,13 +26,7 @@ export function StoreChrome({ children }: { children: ReactNode }) {
             <Link to="/cart" className="inline-flex h-9 shrink-0 items-center rounded-full bg-brand px-3 text-sm font-medium text-white">Cart {count}</Link>
           </div>
         </div>
-        <nav className="flex gap-1 overflow-x-auto bg-brand px-3 text-sm font-medium uppercase tracking-wide text-white sm:px-6 lg:px-8" aria-label="Store">
-          <Link to="/" className="shrink-0 px-3 py-2.5 hover:bg-white/10">Home</Link>
-          <Link to="/collections" className="shrink-0 px-3 py-2.5 hover:bg-white/10">Collections</Link>
-          {state.navigation.filter((item) => item.menu === 'header' && item.visible).map((item) => (
-            <Link key={item.id} to={item.href} className="shrink-0 px-3 py-2.5 hover:bg-white/10">{item.label}</Link>
-          ))}
-        </nav>
+        <StoreNav links={navLinks} />
       </header>
       <main>{children}</main>
       <footer className="bg-brand-dark px-4 py-10 text-white lg:px-8">
