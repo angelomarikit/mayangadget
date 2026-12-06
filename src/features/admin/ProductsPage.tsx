@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ProductThumb } from '../../components/admin/ProductThumb'
 import { ProductBadge } from '../../components/admin/status'
-import { Button, Empty, PageHeader, Tabs, controlClass } from '../../components/admin/ui'
+import { Button, Dialog, Empty, PageHeader, Tabs, controlClass } from '../../components/admin/ui'
 import { formatMoney } from '../../domain/commerce'
 import type { ProductStatus } from '../../domain/types'
 import { useDemo } from '../../demo/DemoProvider'
@@ -11,14 +11,13 @@ export function ProductsPage() {
   const { state, api } = useDemo()
   const [tab, setTab] = useState<'all' | ProductStatus>('all')
   const [search, setSearch] = useState('')
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; title: string } | null>(null)
   const rows = useMemo(() => state.products.filter((product) => {
     if (tab !== 'all' && product.status !== tab) return false
     const q = search.trim().toLowerCase()
     if (!q) return true
     return product.title.toLowerCase().includes(q) || product.variants.some((variant) => variant.sku.toLowerCase().includes(q))
   }), [state.products, tab, search])
-
-  const confirmDelete = (title: string) => window.confirm(`Delete “${title}”? This removes it from the catalog and the live store.`)
 
   return (
     <div>
@@ -63,10 +62,7 @@ export function ProductsPage() {
                         type="button"
                         variant="danger"
                         size="sm"
-                        onClick={() => {
-                          if (!confirmDelete(product.title)) return
-                          api.deleteProduct(product.id)
-                        }}
+                        onClick={() => setDeleteTarget({ id: product.id, title: product.title })}
                       >
                         Delete
                       </Button>
@@ -79,6 +75,26 @@ export function ProductsPage() {
         </div>
       )}
       <p className="mt-3 text-xs text-muted">Compare-at prices are omitted until the store supplies a genuine reference. Cost is visible only inside the editor. Products on past orders cannot be deleted—archive them instead.</p>
+      {deleteTarget ? (
+        <Dialog title="Delete product" onClose={() => setDeleteTarget(null)}>
+          <p className="text-sm">
+            Delete <span className="font-medium text-ink">“{deleteTarget.title}”</span>? This removes it from the catalog and the live store. This cannot be undone.
+          </p>
+          <div className="mt-4 flex justify-end gap-2">
+            <Button type="button" onClick={() => setDeleteTarget(null)}>Cancel</Button>
+            <Button
+              type="button"
+              variant="danger"
+              onClick={() => {
+                const result = api.deleteProduct(deleteTarget.id)
+                if (result.ok) setDeleteTarget(null)
+              }}
+            >
+              Delete product
+            </Button>
+          </div>
+        </Dialog>
+      ) : null}
     </div>
   )
 }
