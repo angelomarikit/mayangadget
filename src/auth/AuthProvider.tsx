@@ -81,6 +81,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
     signOut: async () => {
       cancelPendingPersist()
+      sessionStorage.removeItem('mayan-gadget-v5')
       const db = supabase()
       if (db) await db.auth.signOut()
     },

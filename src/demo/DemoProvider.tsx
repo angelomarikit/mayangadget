@@ -34,7 +34,17 @@ import { createSeed } from './seed'
 import { useAuth } from '../auth/AuthProvider'
 import { isSupabaseConfigured } from '../lib/supabase/client'
 import { describeSupabaseError, shouldAnnounceSyncFailure } from '../lib/supabase/errors'
-import { loadStoreStateFromSupabase, pushPlacedOrder, saveCatalogToSupabase, saveStoreStateToSupabase } from '../lib/supabase/storeState'
+import {
+  loadStoreStateFromSupabase,
+  pushPlacedOrder,
+  saveAdminOpsToSupabase,
+  saveCatalogToSupabase,
+  saveContentToSupabase,
+  saveSettingsToSupabase,
+  saveSiteExtrasToSupabase,
+  cancelPendingPersist,
+  saveStoreStateToSupabase,
+} from '../lib/supabase/storeState'
 
 const STORAGE_KEY = 'mayan-gadget-v5'
 
@@ -291,7 +301,18 @@ export function DemoProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([])
   const stateRef = useRef(state)
   stateRef.current = state
-  const saveTimer = useRef<number | null>(null)
+  const opsSyncTimer = useRef<number | null>(null)
+  const siteSyncTimer = useRef<number | null>(null)
+  const adminSyncAllowed = useRef(false)
+
+  useEffect(() => {
+    adminSyncAllowed.current = Boolean(isSupabaseConfigured() && auth.session && auth.isAdmin)
+    if (!auth.session || !auth.isAdmin) {
+      if (opsSyncTimer.current) window.clearTimeout(opsSyncTimer.current)
+      if (siteSyncTimer.current) window.clearTimeout(siteSyncTimer.current)
+      cancelPendingPersist()
+    }
+  }, [auth.session, auth.isAdmin])
 
   useEffect(() => {
     if (!isSupabaseConfigured() || auth.loading) return
@@ -321,29 +342,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!hydrated) return
     sessionStorage.setItem(STORAGE_KEY, JSON.stringify(state))
-    if (!auth.session || !auth.isAdmin) {
-      if (saveTimer.current) window.clearTimeout(saveTimer.current)
-      return
-    }
-    if (!isSupabaseConfigured()) return
-    if (saveTimer.current) window.clearTimeout(saveTimer.current)
-    saveTimer.current = window.setTimeout(() => {
-      void saveStoreStateToSupabase(state).catch((error) => {
-        if (!shouldAnnounceSyncFailure(error)) return
-        setToasts((current) => [
-          ...current,
-          {
-            id: crypto.randomUUID(),
-            message: `Could not sync to the database. ${describeSupabaseError(error)}`,
-            tone: 'error',
-          },
-        ])
-      })
-    }, 800)
-    return () => {
-      if (saveTimer.current) window.clearTimeout(saveTimer.current)
-    }
-  }, [state, hydrated, auth.session, auth.isAdmin])
+  }, [state, hydrated])
 
   useEffect(() => {
     if (!isSupabaseConfigured() || !hydrated || auth.loading) return
@@ -373,6 +372,29 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       setToasts((current) => [...current, { id, message, tone }])
       window.setTimeout(() => setToasts((current) => current.filter((toast) => toast.id !== id)), 4200)
     }
+    const reportSyncError = (error: unknown, label: string) => {
+      if (!adminSyncAllowed.current) return
+      if (!shouldAnnounceSyncFailure(error)) return
+      notify(`${label}: ${describeSupabaseError(error)}`, 'error')
+    }
+    const pushAdminOps = (next: DemoState) => {
+      if (!isSupabaseConfigured() || !auth.session || !auth.isAdmin) return
+      stateRef.current = next
+      if (opsSyncTimer.current) window.clearTimeout(opsSyncTimer.current)
+      opsSyncTimer.current = window.setTimeout(() => {
+        if (!adminSyncAllowed.current) return
+        void saveAdminOpsToSupabase(stateRef.current).catch((error) => reportSyncError(error, 'Could not sync orders'))
+      }, 900)
+    }
+    const pushSiteExtras = (next: DemoState) => {
+      if (!isSupabaseConfigured() || !auth.session || !auth.isAdmin) return
+      stateRef.current = next
+      if (siteSyncTimer.current) window.clearTimeout(siteSyncTimer.current)
+      siteSyncTimer.current = window.setTimeout(() => {
+        if (!adminSyncAllowed.current) return
+        void saveSiteExtrasToSupabase(stateRef.current).catch((error) => reportSyncError(error, 'Could not sync content'))
+      }, 900)
+    }
     const apply = (mutator: (current: DemoState) => MutationResult) => {
       const result = mutator(stateRef.current)
       if (result.ok) {
@@ -387,10 +409,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     const at = () => new Date().toISOString()
     const pushCatalog = (next: DemoState) => {
       if (!isSupabaseConfigured() || !auth.session || !auth.isAdmin) return
-      void saveCatalogToSupabase(next).catch((error) => {
-        if (!shouldAnnounceSyncFailure(error)) return
-        notify(`Could not sync catalog: ${describeSupabaseError(error)}`, 'error')
-      })
+      void saveCatalogToSupabase(next).catch((error) => reportSyncError(error, 'Could not sync catalog'))
     }
     return {
       reset: () => {
@@ -405,17 +424,61 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       },
       apply,
       notify,
-      markPaid: (orderId) => apply((current) => markOrderPaid(current, orderId, at())),
-      partialPay: (orderId, amount) => apply((current) => recordPartialPayment(current, orderId, amount, at())),
-      refund: (orderId, amount) => apply((current) => recordRefund(current, orderId, amount, at())),
-      fulfill: (input) => apply((current) => createFulfillment(current, input)),
-      updateShipment: (fulfillmentId, patch) => apply((current) => updateShipment(current, fulfillmentId, patch, at())),
-      hold: (orderId, value) => apply((current) => setFulfillmentHold(current, orderId, value, at())),
-      cancel: (orderId, reason) => apply((current) => cancelOrder(current, orderId, reason, at())),
-      complete: (orderId) => apply((current) => completeOrder(current, orderId, at())),
-      archive: (orderIds) => apply((current) => archiveOrders(current, orderIds, at())),
-      unarchive: (orderId) => apply((current) => unarchiveOrder(current, orderId, at())),
-      addNote: (orderId, body) => apply((current) => addOrderNote(current, orderId, body, at())),
+      markPaid: (orderId) => {
+        const result = apply((current) => markOrderPaid(current, orderId, at()))
+        if (result.ok) pushAdminOps(result.state)
+        return result
+      },
+      partialPay: (orderId, amount) => {
+        const result = apply((current) => recordPartialPayment(current, orderId, amount, at()))
+        if (result.ok) pushAdminOps(result.state)
+        return result
+      },
+      refund: (orderId, amount) => {
+        const result = apply((current) => recordRefund(current, orderId, amount, at()))
+        if (result.ok) pushAdminOps(result.state)
+        return result
+      },
+      fulfill: (input) => {
+        const result = apply((current) => createFulfillment(current, input))
+        if (result.ok) pushAdminOps(result.state)
+        return result
+      },
+      updateShipment: (fulfillmentId, patch) => {
+        const result = apply((current) => updateShipment(current, fulfillmentId, patch, at()))
+        if (result.ok) pushAdminOps(result.state)
+        return result
+      },
+      hold: (orderId, value) => {
+        const result = apply((current) => setFulfillmentHold(current, orderId, value, at()))
+        if (result.ok) pushAdminOps(result.state)
+        return result
+      },
+      cancel: (orderId, reason) => {
+        const result = apply((current) => cancelOrder(current, orderId, reason, at()))
+        if (result.ok) pushAdminOps(result.state)
+        return result
+      },
+      complete: (orderId) => {
+        const result = apply((current) => completeOrder(current, orderId, at()))
+        if (result.ok) pushAdminOps(result.state)
+        return result
+      },
+      archive: (orderIds) => {
+        const result = apply((current) => archiveOrders(current, orderIds, at()))
+        if (result.ok) pushAdminOps(result.state)
+        return result
+      },
+      unarchive: (orderId) => {
+        const result = apply((current) => unarchiveOrder(current, orderId, at()))
+        if (result.ok) pushAdminOps(result.state)
+        return result
+      },
+      addNote: (orderId, body) => {
+        const result = apply((current) => addOrderNote(current, orderId, body, at()))
+        if (result.ok) pushAdminOps(result.state)
+        return result
+      },
       saveProduct: (input, id) => {
         const result = apply((current) => saveProduct(current, input, id, at()))
         if (result.ok) pushCatalog(result.state)
@@ -426,20 +489,53 @@ export function DemoProvider({ children }: { children: ReactNode }) {
         if (result.ok) pushCatalog(result.state)
         return result
       },
-      adjustInventory: (input) => apply((current) => adjustInventory(current, { ...input, at: at() })),
+      adjustInventory: (input) => {
+        const result = apply((current) => adjustInventory(current, { ...input, at: at() }))
+        if (result.ok) {
+          pushCatalog(result.state)
+          pushAdminOps(result.state)
+        }
+        return result
+      },
       saveCollection: (input) => {
         const result = apply((current) => saveCollection(current, input))
         if (result.ok) pushCatalog(result.state)
         return result
       },
       setSections: (sections) => apply((current) => replaceSectionDraft(current, sections)),
-      publishSections: () => apply((current) => publishSections(current)),
+      publishSections: () => {
+        const result = apply((current) => publishSections(current))
+        if (result.ok && isSupabaseConfigured() && auth.session && auth.isAdmin) {
+          void saveContentToSupabase(result.state).catch((error) => reportSyncError(error, 'Could not sync homepage'))
+        }
+        return result
+      },
       discardSections: () => apply((current) => discardSectionDraft(current)),
-      savePage: (page) => apply((current) => savePage(current, page)),
-      savePost: (post) => apply((current) => savePost(current, post)),
-      moderate: (id, status) => apply((current) => moderateFeedback(current, id, status)),
-      convertDraft: (id) => apply((current) => convertDraft(current, id, at())),
-      saveDraft: (draft) => apply((current) => saveDraft(current, draft, at())),
+      savePage: (page) => {
+        const result = apply((current) => savePage(current, page))
+        if (result.ok) pushSiteExtras(result.state)
+        return result
+      },
+      savePost: (post) => {
+        const result = apply((current) => savePost(current, post))
+        if (result.ok) pushSiteExtras(result.state)
+        return result
+      },
+      moderate: (id, status) => {
+        const result = apply((current) => moderateFeedback(current, id, status))
+        if (result.ok) pushSiteExtras(result.state)
+        return result
+      },
+      convertDraft: (id) => {
+        const result = apply((current) => convertDraft(current, id, at()))
+        if (result.ok) pushAdminOps(result.state)
+        return result
+      },
+      saveDraft: (draft) => {
+        const result = apply((current) => saveDraft(current, draft, at()))
+        if (result.ok) pushAdminOps(result.state)
+        return result
+      },
       setCartQuantity: (variantId, quantity, channel) => apply((current) => changeCart(current, variantId, quantity, channel)),
       placeCheckout: (request) => {
         const result = apply((current) => placeCheckout(current, request, at()))
@@ -449,26 +545,40 @@ export function DemoProvider({ children }: { children: ReactNode }) {
         }
         return result
       },
-      placeWholesale: (draft) =>
-        apply((current) => {
+      placeWholesale: (draft) => {
+        const result = apply((current) => {
           const saved = saveDraft(current, draft, at())
           if (!saved.ok) return saved
           return convertDraft(saved.state, draft.id, at())
-        }),
-      recordRecovery: (id, note) => apply((current) => recordRecovery(current, id, note, at())),
-      recoverAbandoned: (id) => apply((current) => recoverAbandoned(current, id, at())),
-      setCustomerKind: (customerId, kind) =>
-        apply((current) => ({
+        })
+        if (result.ok) pushAdminOps(result.state)
+        return result
+      },
+      recordRecovery: (id, note) => {
+        const result = apply((current) => recordRecovery(current, id, note, at()))
+        if (result.ok) pushAdminOps(result.state)
+        return result
+      },
+      recoverAbandoned: (id) => {
+        const result = apply((current) => recoverAbandoned(current, id, at()))
+        if (result.ok) pushAdminOps(result.state)
+        return result
+      },
+      setCustomerKind: (customerId, kind) => {
+        const result = apply((current) => ({
           ok: true,
           message: kind === 'wholesale' ? 'Customer marked as wholesale.' : 'Customer marked as retail.',
           state: { ...current, customers: current.customers.map((customer) => (customer.id === customerId ? { ...customer, kind } : customer)) },
-        })),
+        }))
+        if (result.ok) pushAdminOps(result.state)
+        return result
+      },
       addCustomerNote: (customerId, body) => {
         if (body.trim().length < 2) {
           notify('Write a note before saving.', 'error')
           return
         }
-        apply((current) => ({
+        const result = apply((current) => ({
           ok: true,
           message: 'Customer note saved.',
           state: {
@@ -480,6 +590,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
             ),
           },
         }))
+        if (result.ok) pushAdminOps(result.state)
       },
       addUser: (name, email) => {
         if (name.trim().length < 2 || !email.includes('@')) {
@@ -498,15 +609,27 @@ export function DemoProvider({ children }: { children: ReactNode }) {
           },
         }))
       },
-      saveSettings: (settings) => apply((current) => ({ ok: true, state: { ...current, settings }, message: 'Settings saved.' })),
-      saveNavigation: (navigation) => apply((current) => ({ ok: true, state: { ...current, navigation }, message: 'Navigation saved.' })),
+      saveSettings: (settings) => {
+        const result = apply((current) => ({ ok: true, state: { ...current, settings }, message: 'Settings saved.' }))
+        if (result.ok && isSupabaseConfigured() && auth.session && auth.isAdmin) {
+          void saveSettingsToSupabase(result.state).catch((error) => reportSyncError(error, 'Could not sync settings'))
+        }
+        return result
+      },
+      saveNavigation: (navigation) => {
+        const result = apply((current) => ({ ok: true, state: { ...current, navigation }, message: 'Navigation saved.' }))
+        if (result.ok && isSupabaseConfigured() && auth.session && auth.isAdmin) {
+          void saveContentToSupabase(result.state).catch((error) => reportSyncError(error, 'Could not sync navigation'))
+        }
+        return result
+      },
       addMedia: (name) => {
         if (name.trim().length < 2) {
           notify('Name the image.', 'error')
           return
         }
         const tints = ['#0647b8', '#081f69', '#1c3d73', '#7ea4c4', '#d90917']
-        apply((current) => ({
+        const result = apply((current) => ({
           ok: true,
           message: 'Image added.',
           state: {
@@ -517,9 +640,18 @@ export function DemoProvider({ children }: { children: ReactNode }) {
             ],
           },
         }))
+        if (result.ok) pushSiteExtras(result.state)
       },
-      saveView: (view) => apply((current) => ({ ok: true, state: { ...current, savedViews: [...current.savedViews.filter((item) => item.id !== view.id), view] }, message: 'View saved.' })),
-      deleteView: (id) => apply((current) => ({ ok: true, state: { ...current, savedViews: current.savedViews.filter((item) => item.id !== id) }, message: 'View removed.' })),
+      saveView: (view) => {
+        const result = apply((current) => ({ ok: true, state: { ...current, savedViews: [...current.savedViews.filter((item) => item.id !== view.id), view] }, message: 'View saved.' }))
+        if (result.ok) pushSiteExtras(result.state)
+        return result
+      },
+      deleteView: (id) => {
+        const result = apply((current) => ({ ok: true, state: { ...current, savedViews: current.savedViews.filter((item) => item.id !== id) }, message: 'View removed.' }))
+        if (result.ok) pushSiteExtras(result.state)
+        return result
+      },
     }
   }, [auth.isAdmin, auth.session])
 

@@ -38,7 +38,13 @@ Without Supabase env vars, the app runs in **browser session** mode (no login).
 
 4. Restart `npm run dev`, sign in at `/admin/login`.
 
-**Troubleshooting:** If the browser shows **403** on `rest/v1/products` or SQL fails with **policy already exists (42710)**, the main schema is already installed. Do **not** re-run `20261206130000_…schema.sql`. Run only `supabase/repair_api_403.sql` (or `migrations/20261206150000_postgrest_table_grants.sql`) in the SQL editor.
+**Troubleshooting:** If the browser shows **403** on `rest/v1/products` or SQL fails with **policy already exists (42710)**, the main schema is already installed. Do **not** re-run `20261206130000_…schema.sql`. Run only `supabase/repair_api_403.sql` once in the SQL editor, then locally:
+
+```bash
+npm run verify:supabase
+```
+
+That checks anon API reads using your `.env` (no manual curl).
 
 ### How data syncs
 
@@ -51,7 +57,7 @@ Without Supabase env vars, the app runs in **browser session** mode (no login).
 | Orders, payments, fulfillment | `orders`, `order_items`, `payments`, `fulfillments`, … + `payment-proofs` bucket |
 | Customers, pages, blog, feedback | matching tables |
 
-- **Admin (signed in):** changes debounce-save to the database (~800ms).
+- **Admin (signed in):** only the area you edit syncs (catalog, settings, orders, etc.) — not a full-store dump on every click.
 - **Storefront visitors:** load published catalog and content via anon RLS (no orders or costs).
 - **Guest checkout:** new orders insert via anon policies; admin sees them after sync.
 

@@ -13,7 +13,7 @@ import type {
 import { createEmptyState } from '../../demo/emptyState'
 import { storeAddressSummary, storeBranches } from '../../content/branches'
 import { defaultJntRates, defaultLbcRates, type ShippingZone } from '../../domain/shipping'
-import { supabase } from './client'
+import { supabase, supabasePublic } from './client'
 import { resolveMediaRef } from './media'
 
 function addressFromJson(raw: unknown): Address {
@@ -36,7 +36,7 @@ function sectionBlocks(rows: { section_key: string; sort_order: number; draft: S
 }
 
 export async function fetchDemoState(admin: boolean): Promise<DemoState> {
-  const db = supabase()
+  const db = admin ? supabase() : supabasePublic()
   if (!db) return createEmptyState()
   const empty = createEmptyState()
 
@@ -221,26 +221,29 @@ export async function fetchDemoState(admin: boolean): Promise<DemoState> {
 
   if (!admin) return base
 
+  const adminDb = supabase()
+  if (!adminDb) return base
+
   const [customersRes, notesRes, ordersRes, itemsRes, paymentsRes, fulfillmentsRes, fItemsRes, shipmentsRes, eventsRes, orderNotesRes, movementsRes, draftsRes, abandonedRes, pagesRes, postsRes, feedbackRes, mediaRes, viewsRes] =
     await Promise.all([
-      db.from('customers').select('*'),
-      db.from('customer_notes').select('*'),
-      db.from('orders').select('*').order('placed_at', { ascending: false }),
-      db.from('order_items').select('*'),
-      db.from('payments').select('*'),
-      db.from('fulfillments').select('*'),
-      db.from('fulfillment_items').select('*'),
-      db.from('shipments').select('*'),
-      db.from('order_events').select('*'),
-      db.from('order_notes').select('*'),
-      db.from('inventory_movements').select('*').order('created_at', { ascending: false }),
-      db.from('draft_orders').select('*'),
-      db.from('abandoned_checkouts').select('*'),
-      db.from('pages').select('*'),
-      db.from('blog_posts').select('*'),
-      db.from('feedback').select('*'),
-      db.from('media_assets').select('*'),
-      db.from('saved_order_views').select('*'),
+      adminDb.from('customers').select('*'),
+      adminDb.from('customer_notes').select('*'),
+      adminDb.from('orders').select('*').order('placed_at', { ascending: false }),
+      adminDb.from('order_items').select('*'),
+      adminDb.from('payments').select('*'),
+      adminDb.from('fulfillments').select('*'),
+      adminDb.from('fulfillment_items').select('*'),
+      adminDb.from('shipments').select('*'),
+      adminDb.from('order_events').select('*'),
+      adminDb.from('order_notes').select('*'),
+      adminDb.from('inventory_movements').select('*').order('created_at', { ascending: false }),
+      adminDb.from('draft_orders').select('*'),
+      adminDb.from('abandoned_checkouts').select('*'),
+      adminDb.from('pages').select('*'),
+      adminDb.from('blog_posts').select('*'),
+      adminDb.from('feedback').select('*'),
+      adminDb.from('media_assets').select('*'),
+      adminDb.from('saved_order_views').select('*'),
     ])
 
   for (const result of [customersRes, notesRes, ordersRes, itemsRes, paymentsRes, fulfillmentsRes, fItemsRes, shipmentsRes, eventsRes, orderNotesRes, movementsRes, draftsRes, abandonedRes, pagesRes, postsRes, feedbackRes, mediaRes, viewsRes]) {

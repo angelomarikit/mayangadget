@@ -405,7 +405,7 @@ async function persistCustomers(state: DemoState) {
   }
 }
 
-async function persistRest(state: DemoState) {
+async function persistInventoryOps(state: DemoState) {
   const db = supabase()
   if (!db) return
 
@@ -451,6 +451,11 @@ async function persistRest(state: DemoState) {
     })
     if (error) throw error
   }
+}
+
+async function persistSiteExtras(state: DemoState) {
+  const db = supabase()
+  if (!db) return
 
   for (const page of state.pages) {
     const { error } = await db.from('pages').upsert({
@@ -521,10 +526,37 @@ async function persistRest(state: DemoState) {
   }
 }
 
+async function persistRest(state: DemoState) {
+  await persistInventoryOps(state)
+  await persistSiteExtras(state)
+}
+
+export async function persistSettingsState(state: DemoState): Promise<void> {
+  await persistSettings(state)
+}
+
 /** Catalog + settings only — used after product/collection saves so a navigation wipe cannot block sync. */
 export async function persistCatalogState(state: DemoState): Promise<void> {
   await persistSettings(state)
   await persistCatalog(state)
+}
+
+export async function persistContentState(state: DemoState): Promise<void> {
+  await persistSections(state)
+  await persistNavigation(state)
+}
+
+/** Orders, customers, inventory movements, drafts — no media_assets or full catalog wipe. */
+export async function persistAdminOpsState(state: DemoState): Promise<void> {
+  await persistCustomers(state)
+  for (const order of state.orders) {
+    await persistOrderGraph(order)
+  }
+  await persistInventoryOps(state)
+}
+
+export async function persistSiteExtrasState(state: DemoState): Promise<void> {
+  await persistSiteExtras(state)
 }
 
 export async function persistDemoState(state: DemoState): Promise<void> {
