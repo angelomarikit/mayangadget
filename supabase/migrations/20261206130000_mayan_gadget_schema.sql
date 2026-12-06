@@ -1,5 +1,7 @@
--- Mayan Gadget — normalized storefront + admin schema (run once in Supabase SQL editor)
--- After run: create Auth user, then grant admin:
+-- Mayan Gadget — normalized storefront + admin schema (run ONCE in Supabase SQL editor)
+-- If policies already exist (error 42710), do NOT re-run this file. Run instead:
+--   supabase/migrations/20261206150000_postgrest_table_grants.sql
+-- After first run: create Auth user, then grant admin:
 --   insert into public.user_roles (user_id, role) values ('<uuid>', 'admin');
 
 create extension if not exists pgcrypto;
@@ -495,6 +497,8 @@ create policy media_admin on public.media_assets for all to authenticated
   using (public.is_admin()) with check (public.is_admin());
 create policy saved_views_admin on public.saved_order_views for all to authenticated
   using (public.is_admin()) with check (public.is_admin());
+
+-- PostgREST needs role grants in addition to RLS (see 20261206150000_postgrest_table_grants.sql).
 
 -- Guest checkout: allow anonymous inserts into orders graph (admin loads them)
 create policy orders_anon_insert on public.orders for insert to anon with check (true);

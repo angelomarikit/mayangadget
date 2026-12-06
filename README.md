@@ -21,11 +21,13 @@ Without Supabase env vars, the app runs in **browser session** mode (no login).
 
 1. Copy `.env.example` → `.env` and set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. Never put the **service-role** key in the frontend.
 
-2. Run **one** SQL migration in the Supabase SQL editor:
+2. Run these SQL migrations in the Supabase SQL editor **in order**:
 
-   `supabase/migrations/20261206130000_mayan_gadget_schema.sql`
+   1. `supabase/migrations/20261206130000_mayan_gadget_schema.sql`
+   2. `supabase/migrations/20261206140000_admin_check_and_grants.sql`
+   3. `supabase/migrations/20261206150000_postgrest_table_grants.sql` — required; without it the API returns **403** on `products`, `store_settings`, etc.
 
-   This creates normalized tables (catalog, orders, content, settings), **storage buckets** (`catalog`, `collections`, `content`, `store-assets`, `payment-proofs`), RLS, and seed rows (collections, navigation, guest customers, draft pages).
+   Together they create tables, RLS, storage buckets, seed rows, and API role grants.
 
 3. Create your admin user under **Authentication → Users**, then:
 
@@ -35,6 +37,8 @@ Without Supabase env vars, the app runs in **browser session** mode (no login).
    ```
 
 4. Restart `npm run dev`, sign in at `/admin/login`.
+
+**Troubleshooting:** If the browser shows **403** on `rest/v1/products` or SQL fails with **policy already exists (42710)**, the main schema is already installed. Do **not** re-run `20261206130000_…schema.sql`. Run only `supabase/repair_api_403.sql` (or `migrations/20261206150000_postgrest_table_grants.sql`) in the SQL editor.
 
 ### How data syncs
 
