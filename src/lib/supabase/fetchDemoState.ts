@@ -296,7 +296,7 @@ export async function fetchDemoState(admin: boolean): Promise<DemoState> {
       state: row.state,
       createdAt: row.created_at,
       note: row.note,
-      ...(row.proof_path ? { proof: resolveMediaRef(row.proof_path, 'payment-proofs') } : {}),
+      ...(row.proof_path ? { proof: row.proof_path } : {}),
     }
     paymentsByOrder.set(row.order_id, [...(paymentsByOrder.get(row.order_id) ?? []), payment])
   }

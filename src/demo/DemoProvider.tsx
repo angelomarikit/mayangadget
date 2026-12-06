@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, type R
 import {
   addOrderNote,
   adjustInventory,
+  archiveProduct,
   archiveOrders,
   cancelOrder,
   completeOrder,
@@ -64,13 +65,14 @@ interface DemoApi {
   fulfill: (input: Parameters<typeof createFulfillment>[1]) => MutationResult
   updateShipment: (fulfillmentId: string, patch: { status?: ShipmentStatus; courier?: string; trackingNumber?: string; trackingUrl?: string }) => void
   hold: (orderId: string, value: boolean) => void
-  cancel: (orderId: string, reason: string) => void
+  cancel: (orderId: string, reason: string) => MutationResult
   complete: (orderId: string) => void
   archive: (orderIds: string[]) => void
   unarchive: (orderId: string) => void
   addNote: (orderId: string, body: string) => void
   saveProduct: (input: ProductInput, id: string | null) => MutationResult
   deleteProduct: (productId: string) => MutationResult
+  archiveProduct: (productId: string) => MutationResult
   adjustInventory: (input: { variantId: string; delta: number; reason: string; idempotencyKey: string }) => MutationResult
   saveCollection: (input: Parameters<typeof saveCollection>[1]) => MutationResult
   setSections: (sections: SectionBlock[]) => void
@@ -486,6 +488,11 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       },
       deleteProduct: (productId) => {
         const result = apply((current) => deleteProduct(current, productId))
+        if (result.ok) pushCatalog(result.state)
+        return result
+      },
+      archiveProduct: (productId) => {
+        const result = apply((current) => archiveProduct(current, productId))
         if (result.ok) pushCatalog(result.state)
         return result
       },

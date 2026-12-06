@@ -296,10 +296,17 @@ async function persistOrderGraph(order: Order) {
   for (const payment of order.payments) {
     let proofPath = ''
     if (payment.proof?.startsWith('data:image/')) {
-      const stored = await ensureStoredImage('payment-proofs', `orders/${order.id}/${payment.id}.webp`, payment.proof)
-      proofPath = stored.path
-    } else if (payment.proof?.includes('/storage/v1/object/public/payment-proofs/')) {
-      proofPath = payment.proof.split('/payment-proofs/')[1] ?? ''
+      try {
+        const stored = await ensureStoredImage('payment-proofs', `orders/${order.id}/${payment.id}.webp`, payment.proof)
+        proofPath = stored.path
+      } catch {
+        proofPath = ''
+      }
+    } else {
+      const fromPath = payment.proof?.includes('/payment-proofs/')
+        ? payment.proof.split('/payment-proofs/')[1]?.split('?')[0] ?? ''
+        : payment.proof ?? ''
+      if (fromPath && !fromPath.startsWith('data:') && !fromPath.startsWith('http')) proofPath = fromPath.replace(/^\//, '')
     }
     const { error } = await db.from('payments').insert({
       id: payment.id,

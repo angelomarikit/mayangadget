@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { ProductThumb } from '../../components/admin/ProductThumb'
 import { ProductBadge } from '../../components/admin/status'
 import { Button, Dialog, Empty, PageHeader, Tabs, controlClass } from '../../components/admin/ui'
-import { formatMoney } from '../../domain/commerce'
+import { formatMoney, productUsedOnOrder } from '../../domain/commerce'
 import type { ProductStatus } from '../../domain/types'
 import { useDemo } from '../../demo/DemoProvider'
 
@@ -18,6 +18,9 @@ export function ProductsPage() {
     if (!q) return true
     return product.title.toLowerCase().includes(q) || product.variants.some((variant) => variant.sku.toLowerCase().includes(q))
   }), [state.products, tab, search])
+
+  const targetProduct = deleteTarget ? state.products.find((item) => item.id === deleteTarget.id) : undefined
+  const deleteBlockedByOrder = deleteTarget ? productUsedOnOrder(state, deleteTarget.id) : false
 
   return (
     <div>
@@ -76,22 +79,42 @@ export function ProductsPage() {
       )}
       <p className="mt-3 text-xs text-muted">Compare-at prices are omitted until the store supplies a genuine reference. Cost is visible only inside the editor. Products on past orders cannot be deleted—archive them instead.</p>
       {deleteTarget ? (
-        <Dialog title="Delete product" onClose={() => setDeleteTarget(null)}>
-          <p className="text-sm">
-            Delete <span className="font-medium text-ink">“{deleteTarget.title}”</span>? This removes it from the catalog and the live store. This cannot be undone.
-          </p>
+        <Dialog title={deleteBlockedByOrder ? 'Cannot delete this product' : 'Delete product'} onClose={() => setDeleteTarget(null)}>
+          {deleteBlockedByOrder ? (
+            <p className="text-sm">
+              <span className="font-medium text-ink">“{deleteTarget.title}”</span> is on at least one order, so it cannot be permanently deleted. Archive it to remove it from the live store while keeping order history intact.
+            </p>
+          ) : (
+            <p className="text-sm">
+              Delete <span className="font-medium text-ink">“{deleteTarget.title}”</span>? This removes it from the catalog and the live store. This cannot be undone.
+            </p>
+          )}
           <div className="mt-4 flex justify-end gap-2">
             <Button type="button" onClick={() => setDeleteTarget(null)}>Cancel</Button>
-            <Button
-              type="button"
-              variant="danger"
-              onClick={() => {
-                const result = api.deleteProduct(deleteTarget.id)
-                if (result.ok) setDeleteTarget(null)
-              }}
-            >
-              Delete product
-            </Button>
+            {deleteBlockedByOrder ? (
+              <Button
+                type="button"
+                variant="primary"
+                disabled={targetProduct?.status === 'archived'}
+                onClick={() => {
+                  const result = api.archiveProduct(deleteTarget.id)
+                  if (result.ok) setDeleteTarget(null)
+                }}
+              >
+                {targetProduct?.status === 'archived' ? 'Already archived' : 'Archive product'}
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                variant="danger"
+                onClick={() => {
+                  const result = api.deleteProduct(deleteTarget.id)
+                  if (result.ok) setDeleteTarget(null)
+                }}
+              >
+                Delete product
+              </Button>
+            )}
           </div>
         </Dialog>
       ) : null}

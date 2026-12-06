@@ -456,10 +456,23 @@ export function setFulfillmentHold(state: DemoState, orderId: string, hold: bool
   return ok(replaceOrder(state, next), hold ? 'Order placed on hold.' : 'Hold released.')
 }
 
+export function canCancelOrder(order: Pick<Order, 'orderStatus'>): boolean {
+  return order.orderStatus === 'open'
+}
+
+export function orderCancelBlockedMessage(order: Pick<Order, 'orderStatus'>): string | null {
+  if (canCancelOrder(order)) return null
+  if (order.orderStatus === 'archived') return 'This order is archived. Use Restore, then cancel while it is still open.'
+  if (order.orderStatus === 'cancelled') return 'This order is already cancelled.'
+  if (order.orderStatus === 'completed') return 'Completed orders cannot be cancelled. Record a refund if you need to return money.'
+  return 'Only open orders can be cancelled.'
+}
+
 export function cancelOrder(state: DemoState, orderId: string, reason: string, at: string): MutationResult {
   const order = findOrder(state, orderId)
   if (!order) return fail('Order was not found.')
-  if (order.orderStatus !== 'open') return fail('Only open orders can be cancelled.')
+  const blocked = orderCancelBlockedMessage(order)
+  if (blocked) return fail(blocked)
   if (reason.trim().length < 3) return fail('Enter a cancellation reason.')
   let nextState = state
   for (const item of order.items) {
@@ -736,11 +749,26 @@ export function saveProduct(state: DemoState, input: ProductInput, productId: st
   return ok({ ...nextState, products, collections }, 'Product saved.')
 }
 
+export function productUsedOnOrder(state: DemoState, productId: string): boolean {
+  return state.orders.some((order) => order.items.some((item) => item.productId === productId))
+}
+
+export function archiveProduct(state: DemoState, productId: string): MutationResult {
+  const product = state.products.find((item) => item.id === productId)
+  if (!product) return fail('Product was not found.')
+  if (product.status === 'archived') return fail('This product is already archived.')
+  const products = state.products.map((item) =>
+    item.id === productId ? { ...item, status: 'archived' as const } : item,
+  )
+  return ok({ ...state, products }, 'Product archived. It is hidden from the live store but stays on past orders.')
+}
+
 export function deleteProduct(state: DemoState, productId: string): MutationResult {
   const product = state.products.find((item) => item.id === productId)
   if (!product) return fail('Product was not found.')
-  const onOrder = state.orders.some((order) => order.items.some((item) => item.productId === productId))
-  if (onOrder) return fail('This product is on an order. Set status to Archived instead of deleting.')
+  if (productUsedOnOrder(state, productId)) {
+    return fail('This product is on an order. Archive it instead of deleting.')
+  }
   const products = state.products.filter((item) => item.id !== productId)
   const collections = state.collections.map((collection) => ({
     ...collection,

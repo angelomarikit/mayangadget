@@ -3,10 +3,11 @@ import { Link, useParams } from 'react-router-dom'
 import { DeviceArt } from '../../components/DeviceArt'
 import { FulfillmentBadge, OrderBadge, PaymentBadge, ShipmentBadge, deliveryLabel, shipmentLabel } from '../../components/admin/status'
 import { Button, Dialog, Field, PageHeader, Panel, controlClass, pesosToCentavos } from '../../components/admin/ui'
-import { formatDateTime, formatMoney, netPaid, orderBuyerEmail, orderBuyerName, orderBuyerPhone, outstanding } from '../../domain/commerce'
+import { canCancelOrder, formatDateTime, formatMoney, netPaid, orderBuyerEmail, orderBuyerName, orderBuyerPhone, orderCancelBlockedMessage, outstanding } from '../../domain/commerce'
 import type { ShipmentStatus } from '../../domain/types'
 import { useDemo } from '../../demo/DemoProvider'
 import { shippingZones } from '../../domain/shipping'
+import { PaymentProofImage } from '../../components/admin/PaymentProofImage'
 import { FulfillmentForm } from './FulfillmentForm'
 
 export function OrderDetailPage() {
@@ -20,11 +21,14 @@ export function OrderDetailPage() {
   const [partialOpen, setPartialOpen] = useState(false)
   const [refundOpen, setRefundOpen] = useState(false)
   const [reason, setReason] = useState('')
+  const [cancelError, setCancelError] = useState('')
   const [note, setNote] = useState('')
   const [amount, setAmount] = useState('')
   if (!order) return <p>We could not find that order.</p>
   const customer = state.customers.find((item) => item.id === order.customerId)
   const due = outstanding(order)
+  const cancelAllowed = canCancelOrder(order)
+  const cancelBlocked = orderCancelBlockedMessage(order)
 
   return (
     <article className="print-root">
@@ -41,7 +45,17 @@ export function OrderDetailPage() {
             <Button onClick={() => setRefundOpen(true)}>Record refund</Button>
             {order.orderStatus === 'open' ? <Button onClick={() => api.complete(order.id)}>Complete order</Button> : null}
             {order.orderStatus === 'archived' ? <Button onClick={() => api.unarchive(order.id)}>Restore</Button> : <Button onClick={() => api.archive([order.id])}>Archive</Button>}
-            <Button variant="danger" onClick={() => setCancelOpen(true)}>Cancel order</Button>
+            {cancelAllowed ? (
+              <Button
+                variant="danger"
+                onClick={() => {
+                  setCancelError('')
+                  setCancelOpen(true)
+                }}
+              >
+                Cancel order
+              </Button>
+            ) : null}
             <Button onClick={() => window.print()}>Print summary</Button>
             <Button onClick={() => setNoteOpen(true)}>Add note</Button>
           </div>
@@ -102,7 +116,7 @@ export function OrderDetailPage() {
                     <span>{payment.entryType === 'refund' ? 'Refund' : 'Charge'} · {payment.method.replaceAll('_', ' ')} · {payment.state}</span>
                     <span className="tabular-nums">{formatMoney(payment.amountCentavos)}</span>
                   </div>
-                  {payment.proof ? <a href={payment.proof} target="_blank" rel="noreferrer"><img src={payment.proof} alt="Payment screenshot" className="mt-2 h-28 w-28 rounded-md border border-line object-cover" /></a> : null}
+                  {payment.proof ? <PaymentProofImage proof={payment.proof} /> : null}
                 </li>
               ))}
             </ul>
@@ -209,14 +223,61 @@ export function OrderDetailPage() {
         </Dialog>
       ) : null}
       {cancelOpen ? (
-        <Dialog title="Cancel order" onClose={() => setCancelOpen(false)}>
-          <Field label="Reason">
-            <textarea className="min-h-20 w-full rounded-md border border-line px-2 py-2 text-sm" value={reason} onChange={(event) => setReason(event.target.value)} />
-          </Field>
-          <p className="mt-2 text-xs text-muted">Unfulfilled units return to stock once. Confirmed payments stay until you record a refund.</p>
+        <Dialog
+          title="Cancel order"
+          onClose={() => {
+            setCancelOpen(false)
+            setCancelError('')
+          }}
+        >
+          {!cancelAllowed && cancelBlocked ? (
+            <p className="text-sm text-red-800">{cancelBlocked}</p>
+          ) : (
+            <>
+              <Field label="Reason">
+                <textarea
+                  className="min-h-20 w-full rounded-md border border-line px-2 py-2 text-sm"
+                  value={reason}
+                  onChange={(event) => {
+                    setReason(event.target.value)
+                    if (cancelError) setCancelError('')
+                  }}
+                />
+              </Field>
+              {cancelError ? <p className="mt-2 text-sm text-red-800">{cancelError}</p> : null}
+              <p className="mt-2 text-xs text-muted">Unfulfilled units return to stock once. Confirmed payments stay until you record a refund.</p>
+            </>
+          )}
           <div className="mt-4 flex justify-end gap-2">
-            <Button onClick={() => setCancelOpen(false)}>Back</Button>
-            <Button variant="danger" onClick={() => { api.cancel(order.id, reason); setCancelOpen(false) }}>Cancel order</Button>
+            <Button
+              onClick={() => {
+                setCancelOpen(false)
+                setCancelError('')
+              }}
+            >
+              Back
+            </Button>
+            {cancelAllowed ? (
+              <Button
+                variant="danger"
+                onClick={() => {
+                  if (reason.trim().length < 3) {
+                    setCancelError('Enter a cancellation reason (at least 3 characters).')
+                    return
+                  }
+                  const result = api.cancel(order.id, reason)
+                  if (result.ok) {
+                    setCancelOpen(false)
+                    setReason('')
+                    setCancelError('')
+                  } else {
+                    setCancelError(result.message)
+                  }
+                }}
+              >
+                Cancel order
+              </Button>
+            ) : null}
           </div>
         </Dialog>
       ) : null}

@@ -71,6 +71,14 @@ grant usage on schema storage to anon, authenticated;
 grant select on storage.objects to anon, authenticated;
 grant insert, update, delete on storage.objects to authenticated;
 
+drop policy if exists payment_proofs_anon_insert on storage.objects;
+create policy payment_proofs_anon_insert on storage.objects
+  for insert to anon
+  with check (
+    bucket_id = 'payment-proofs'
+    and (storage.foldername(name))[1] = 'orders'
+  );
+
 -- Restore menu if a failed sync wiped navigation_items
 insert into public.navigation_items (id, menu, label, href, visible, sort_order) values
   ('nav_phones', 'header', 'Smartphones', '/collections/smartphones', true, 1),

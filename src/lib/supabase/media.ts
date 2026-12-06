@@ -10,6 +10,32 @@ export function resolveMediaRef(ref: string, bucket = 'catalog'): string {
   return `${url}/storage/v1/object/public/${bucket}/${ref.replace(/^\//, '')}`
 }
 
+const PAYMENT_PROOF_BUCKET = 'payment-proofs'
+
+export function paymentProofStoragePath(proof: string): string {
+  if (!proof || proof.startsWith('data:')) return ''
+  if (proof.includes(`/${PAYMENT_PROOF_BUCKET}/`)) {
+    return proof.split(`/${PAYMENT_PROOF_BUCKET}/`)[1]?.split('?')[0]?.replace(/^\//, '') ?? ''
+  }
+  if (proof.startsWith('http://') || proof.startsWith('https://')) return ''
+  return proof.replace(/^\//, '')
+}
+
+/** Admin UI: data URLs work locally; stored proofs need a signed URL (private bucket). */
+export async function paymentProofDisplayUrl(proof: string): Promise<string> {
+  if (!proof) return ''
+  if (proof.startsWith('data:') || (proof.startsWith('http') && !proof.includes('/object/public/payment-proofs/'))) {
+    return proof
+  }
+  const path = paymentProofStoragePath(proof)
+  if (!path) return proof
+  const db = supabase()
+  if (!db) return resolveMediaRef(path, PAYMENT_PROOF_BUCKET)
+  const { data, error } = await db.storage.from(PAYMENT_PROOF_BUCKET).createSignedUrl(path, 60 * 60)
+  if (!error && data?.signedUrl) return data.signedUrl
+  return resolveMediaRef(path, PAYMENT_PROOF_BUCKET)
+}
+
 function dataUrlToBlob(dataUrl: string): { blob: Blob; contentType: string } {
   const match = /^data:([^;]+);base64,(.+)$/.exec(dataUrl)
   if (!match) throw new Error('Unsupported image data.')
