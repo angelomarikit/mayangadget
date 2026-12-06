@@ -1,0 +1,71 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Segoe UI", Inter, ui-sans-serif, system-ui, sans-serif;
+  --color-brand: #0647b8;
+  --color-brand-dark: #081f69;
+  --color-brand-soft: #e7f0fb;
+  --color-accent: #d90917;
+  --color-ink: #162033;
+  --color-muted: #607086;
+  --color-line: #e3e8ef;
+  --color-canvas: #f3f5f7;
+  --color-surface: #ffffff;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 14px;
+}
+
+:focus-visible {
+  outline: 2px solid #0647b8;
+  outline-offset: 2px;
+}
+
+@keyframes sale-marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+.sale-marquee {
+  animation: sale-marquee 48s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .print-root,
+  .print-root * {
+    visibility: visible;
+  }
+  .print-root {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    background: white;
+  }
+  .no-print {
+    display: none !important;
+  }
+}

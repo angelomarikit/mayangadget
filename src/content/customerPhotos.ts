@@ -1,0 +1,18 @@
+export const customerPhotos = [
+  '/images/customers/customer-01.webp',
+  '/images/customers/customer-02.webp',
+  '/images/customers/customer-03.webp',
+  '/images/customers/customer-04.webp',
+  '/images/customers/customer-05.webp',
+  '/images/customers/customer-06.webp',
+  '/images/customers/customer-07.webp',
+  '/images/customers/customer-08.webp',
+  '/images/customers/customer-09.webp',
+  '/images/customers/customer-10.webp',
+  '/images/customers/customer-11.webp',
+  '/images/customers/customer-12.webp',
+  '/images/customers/customer-13.webp',
+  '/images/customers/customer-14.webp',
+  '/images/customers/customer-15.webp',
+  '/images/customers/customer-16.webp',
+]
