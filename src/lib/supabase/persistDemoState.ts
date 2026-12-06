@@ -554,6 +554,10 @@ export async function persistContentState(state: DemoState): Promise<void> {
 }
 
 /** Orders, customers, inventory movements, drafts — no media_assets or full catalog wipe. */
+export async function persistInventoryOpsState(state: DemoState): Promise<void> {
+  await persistInventoryOps(state)
+}
+
 export async function persistAdminOpsState(state: DemoState): Promise<void> {
   await persistCustomers(state)
   for (const order of state.orders) {
@@ -580,4 +584,11 @@ export async function persistDemoState(state: DemoState): Promise<void> {
 
 export async function pushPlacedOrder(order: Order): Promise<void> {
   await persistOrderGraph(order)
+}
+
+export async function removeOrderFromSupabase(orderId: string): Promise<void> {
+  const db = supabase()
+  if (!db) return
+  const { error } = await db.from('orders').delete().eq('id', orderId)
+  if (error) throw error
 }

@@ -5,9 +5,11 @@ import {
   persistCatalogState,
   persistContentState,
   persistDemoState,
+  persistInventoryOpsState,
   persistSettingsState,
   persistSiteExtrasState,
   pushPlacedOrder,
+  removeOrderFromSupabase,
 } from './persistDemoState'
 import { supabase } from './client'
 
@@ -99,6 +101,17 @@ export async function saveAdminOpsToSupabase(state: Parameters<typeof persistAdm
     if (epoch !== persistEpoch) return
     if (!(await requireAdminSession())) return
     await persistAdminOpsState(state)
+  })
+}
+
+export async function deleteOrderFromSupabase(orderId: string, state: Parameters<typeof persistCatalogState>[0]) {
+  const epoch = persistEpoch
+  return enqueuePersist(epoch, async () => {
+    if (epoch !== persistEpoch) return
+    if (!(await requireAdminSession())) return
+    await removeOrderFromSupabase(orderId)
+    await persistCatalogState(state)
+    await persistInventoryOpsState(state)
   })
 }
 

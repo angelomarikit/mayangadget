@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
-import { DeviceArt } from '../../components/DeviceArt'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { OrderLineThumb } from '../../components/admin/OrderLineThumb'
 import { FulfillmentBadge, OrderBadge, PaymentBadge, ShipmentBadge, deliveryLabel, shipmentLabel } from '../../components/admin/status'
 import { Button, Dialog, Field, PageHeader, Panel, controlClass, pesosToCentavos } from '../../components/admin/ui'
 import { canCancelOrder, formatDateTime, formatMoney, netPaid, orderBuyerEmail, orderBuyerName, orderBuyerPhone, orderCancelBlockedMessage, outstanding } from '../../domain/commerce'
@@ -12,6 +12,7 @@ import { FulfillmentForm } from './FulfillmentForm'
 
 export function OrderDetailPage() {
   const { orderId } = useParams()
+  const navigate = useNavigate()
   const { state, api } = useDemo()
   const order = state.orders.find((item) => item.id === orderId)
   const [fulfillOpen, setFulfillOpen] = useState(false)
@@ -22,6 +23,8 @@ export function OrderDetailPage() {
   const [refundOpen, setRefundOpen] = useState(false)
   const [reason, setReason] = useState('')
   const [cancelError, setCancelError] = useState('')
+  const [deleteOpen, setDeleteOpen] = useState(false)
+  const [deleteConfirm, setDeleteConfirm] = useState('')
   const [note, setNote] = useState('')
   const [amount, setAmount] = useState('')
   if (!order) return <p>We could not find that order.</p>
@@ -58,6 +61,15 @@ export function OrderDetailPage() {
             ) : null}
             <Button onClick={() => window.print()}>Print summary</Button>
             <Button onClick={() => setNoteOpen(true)}>Add note</Button>
+            <Button
+              variant="danger"
+              onClick={() => {
+                setDeleteConfirm('')
+                setDeleteOpen(true)
+              }}
+            >
+              Delete order
+            </Button>
           </div>
         }
       />
@@ -80,8 +92,8 @@ export function OrderDetailPage() {
                     <tr key={item.id} className="border-t border-line">
                       <td className="py-2">
                         <div className="flex items-center gap-3">
-                          <div className="h-14 w-12 overflow-hidden rounded border border-line">
-                            <DeviceArt kind={item.device} tint={item.tint} label={item.title} />
+                          <div className="flex h-14 w-12 shrink-0 items-center justify-center overflow-hidden rounded border border-line bg-canvas">
+                            <OrderLineThumb item={item} product={state.products.find((row) => row.id === item.productId)} />
                           </div>
                           <div>
                             <p className="font-medium">{item.title}</p>
@@ -278,6 +290,57 @@ export function OrderDetailPage() {
                 Cancel order
               </Button>
             ) : null}
+          </div>
+        </Dialog>
+      ) : null}
+      {deleteOpen ? (
+        <Dialog
+          title="Delete order permanently"
+          onClose={() => {
+            setDeleteOpen(false)
+            setDeleteConfirm('')
+          }}
+        >
+          <p className="text-sm">
+            This removes <span className="font-medium text-ink">{order.number}</span> from your store permanently, including payment rows and activity. Unfulfilled units are returned to stock. This cannot be undone.
+          </p>
+          {netPaid(order) > 0 ? (
+            <p className="mt-2 text-sm text-red-800">
+              This order has {formatMoney(netPaid(order))} recorded as paid. Deleting it does not refund the customer automatically.
+            </p>
+          ) : null}
+          <div className="mt-3">
+            <Field label={`Type ${order.number} to confirm`}>
+              <input
+                className={controlClass()}
+                value={deleteConfirm}
+                onChange={(event) => setDeleteConfirm(event.target.value)}
+                autoComplete="off"
+              />
+            </Field>
+          </div>
+          <div className="mt-4 flex justify-end gap-2">
+            <Button
+              onClick={() => {
+                setDeleteOpen(false)
+                setDeleteConfirm('')
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="danger"
+              disabled={deleteConfirm.trim() !== order.number}
+              onClick={() => {
+                const result = api.deleteOrder(order.id)
+                if (result.ok) {
+                  setDeleteOpen(false)
+                  navigate('/admin/orders')
+                }
+              }}
+            >
+              Delete order
+            </Button>
           </div>
         </Dialog>
       ) : null}

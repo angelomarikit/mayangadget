@@ -510,6 +510,37 @@ export function cancelOrder(state: DemoState, orderId: string, reason: string, a
   return ok(replaceOrder(nextState, next), `${order.number} cancelled.`)
 }
 
+function restockUnfulfilledForOrderRemoval(state: DemoState, order: Order, at: string, keyPrefix: string): MutationResult {
+  let nextState = state
+  for (const item of order.items) {
+    const remaining = item.quantity - item.fulfilledQty
+    if (remaining <= 0) continue
+    const applied = applyDelta(nextState, item.variantId, remaining, {
+      id: `mov_${keyPrefix}_${order.id}_${item.id}`,
+      variantId: item.variantId,
+      delta: remaining,
+      reason: `Restock unfulfilled units after removing ${order.number}`,
+      sourceType: 'cancellation',
+      sourceId: order.id,
+      idempotencyKey: `${keyPrefix}:${order.id}:${item.id}`,
+      at,
+    })
+    if (!applied.ok) return applied
+    nextState = applied.state
+  }
+  return ok(nextState)
+}
+
+/** Permanently removes an order from admin. Fulfilled units stay deducted; unfulfilled units are restocked. */
+export function deleteOrder(state: DemoState, orderId: string, at: string): MutationResult {
+  const order = findOrder(state, orderId)
+  if (!order) return fail('Order was not found.')
+  const restocked = restockUnfulfilledForOrderRemoval(state, order, at, 'delete')
+  if (!restocked.ok) return restocked
+  const orders = restocked.state.orders.filter((item) => item.id !== orderId)
+  return ok({ ...restocked.state, orders }, `${order.number} deleted.`)
+}
+
 export function completeOrder(state: DemoState, orderId: string, at: string): MutationResult {
   const order = findOrder(state, orderId)
   if (!order) return fail('Order was not found.')

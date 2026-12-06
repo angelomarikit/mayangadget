@@ -5,6 +5,7 @@ import {
   archiveProduct,
   archiveOrders,
   cancelOrder,
+  deleteOrder,
   completeOrder,
   convertDraft,
   createFulfillment,
@@ -44,6 +45,7 @@ import {
   saveSettingsToSupabase,
   saveSiteExtrasToSupabase,
   cancelPendingPersist,
+  deleteOrderFromSupabase,
   saveStoreStateToSupabase,
 } from '../lib/supabase/storeState'
 
@@ -66,6 +68,7 @@ interface DemoApi {
   updateShipment: (fulfillmentId: string, patch: { status?: ShipmentStatus; courier?: string; trackingNumber?: string; trackingUrl?: string }) => void
   hold: (orderId: string, value: boolean) => void
   cancel: (orderId: string, reason: string) => MutationResult
+  deleteOrder: (orderId: string) => MutationResult
   complete: (orderId: string) => void
   archive: (orderIds: string[]) => void
   unarchive: (orderId: string) => void
@@ -459,6 +462,13 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       cancel: (orderId, reason) => {
         const result = apply((current) => cancelOrder(current, orderId, reason, at()))
         if (result.ok) pushAdminOps(result.state)
+        return result
+      },
+      deleteOrder: (orderId) => {
+        const result = apply((current) => deleteOrder(current, orderId, at()))
+        if (result.ok && isSupabaseConfigured() && auth.session && auth.isAdmin) {
+          void deleteOrderFromSupabase(orderId, result.state).catch((error) => reportSyncError(error, 'Could not delete order in the database'))
+        }
         return result
       },
       complete: (orderId) => {
