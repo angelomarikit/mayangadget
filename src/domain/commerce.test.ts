@@ -248,7 +248,7 @@ describe('wholesale, drafts, and recovery', () => {
       lines: [{ variantId, quantity: 1 }],
       deliveryMethod: 'store_pickup',
       paymentMethod: 'cod',
-      shipping: { name: 'Buyer Example', phone: '09170000000', line1: 'Pickup at MG Tech Hub', city: 'Davao City', region: '', postal: '' },
+      shipping: { name: 'Buyer Example', email: 'buyer@example.com', phone: '09170000000', line1: 'Pickup at MG Tech Hub', city: 'Davao City', region: '', postal: '' },
       idempotencyKey: 'checkout-key-1',
     }, at)
     expect(placed.ok).toBe(true)
@@ -299,7 +299,7 @@ describe('wholesale, drafts, and recovery', () => {
       lines,
       deliveryMethod: 'store_pickup',
       paymentMethod: 'cod',
-      shipping: { name: 'Dealer Example', phone: '09170000000', line1: 'Pickup at MG Tech Hub', city: 'Davao City', region: '', postal: '' },
+      shipping: { name: 'Dealer Example', email: 'dealer@example.com', phone: '09170000000', line1: 'Pickup at MG Tech Hub', city: 'Davao City', region: '', postal: '' },
       idempotencyKey: 'wholesale-cart-1',
       channel: 'wholesale',
     }, at)

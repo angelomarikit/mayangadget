@@ -20,6 +20,7 @@ function addressFromJson(raw: unknown): Address {
   const value = (raw ?? {}) as Partial<Address>
   return {
     name: value.name ?? '',
+    email: value.email ?? '',
     phone: value.phone ?? '',
     line1: value.line1 ?? '',
     city: value.city ?? '',

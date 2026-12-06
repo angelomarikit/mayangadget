@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { customerName, formatDateTime, formatMoney, matchOrderTab } from '../../domain/commerce'
+import { formatDateTime, formatMoney, matchOrderTab, orderBuyerName } from '../../domain/commerce'
 import type { FulfillmentStatus, Order, OrderTab, PaymentStatus } from '../../domain/types'
 import { useDemo } from '../../demo/DemoProvider'
 import { FulfillmentBadge, PaymentBadge, deliveryLabel } from '../../components/admin/status'
@@ -41,13 +41,14 @@ export function OrdersPage() {
       if (from && new Date(order.createdAt) < new Date(`${from}T00:00:00+08:00`)) return false
       if (to && new Date(order.createdAt) > new Date(`${to}T23:59:59+08:00`)) return false
       if (!q) return true
-      const name = customerName(state, order.customerId).toLowerCase()
-      return order.number.toLowerCase().includes(q) || name.includes(q) || order.items.some((item) => item.sku.toLowerCase().includes(q))
+      const name = orderBuyerName(state, order).toLowerCase()
+      const email = order.shipping.email.trim().toLowerCase()
+      return order.number.toLowerCase().includes(q) || name.includes(q) || (email && email.includes(q)) || order.items.some((item) => item.sku.toLowerCase().includes(q))
     })
     return rows.sort((a, b) => {
       if (sort === 'oldest') return a.createdAt.localeCompare(b.createdAt)
       if (sort === 'total_desc') return b.totalCentavos - a.totalCentavos
-      if (sort === 'customer') return customerName(state, a.customerId).localeCompare(customerName(state, b.customerId))
+      if (sort === 'customer') return orderBuyerName(state, a).localeCompare(orderBuyerName(state, b))
       return b.createdAt.localeCompare(a.createdAt)
     })
   }, [state, tab, search, payment, fulfillment, from, to, sort])
@@ -62,7 +63,7 @@ export function OrdersPage() {
       'order',
       order.number,
       order.createdAt,
-      customerName(state, order.customerId),
+      orderBuyerName(state, order),
       order.channel === 'wholesale' ? 'Wholesale' : 'Online Store',
       (order.totalCentavos / 100).toFixed(2),
       order.paymentStatus,
@@ -203,7 +204,7 @@ function Row({ order, selected, onToggle }: { order: Order; selected: boolean; o
       <td className="px-3 py-2"><input type="checkbox" aria-label={`Select ${order.number}`} checked={selected} onChange={onToggle} /></td>
       <td className="px-3 py-2"><Link className="font-medium text-brand" to={`/admin/orders/${order.id}`}>{order.number}</Link></td>
       <td className="px-3 py-2 whitespace-nowrap">{formatDateTime(order.createdAt)}</td>
-      <td className="px-3 py-2">{customerName(state, order.customerId)}</td>
+      <td className="px-3 py-2">{orderBuyerName(state, order)}</td>
       <td className="px-3 py-2">{order.channel === 'wholesale' ? 'Wholesale' : 'Online Store'}</td>
       <td className="px-3 py-2 tabular-nums">{formatMoney(order.totalCentavos)}</td>
       <td className="px-3 py-2"><PaymentBadge status={order.paymentStatus} /></td>

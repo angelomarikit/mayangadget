@@ -283,7 +283,7 @@ export function CartPage() {
   )
 }
 
-const emptyAddress = (): Address => ({ name: '', phone: '', line1: '', city: '', region: '', postal: '' })
+const emptyAddress = (): Address => ({ name: '', email: '', phone: '', line1: '', city: '', region: '', postal: '' })
 
 export function CheckoutPage() {
   const { state, api } = useDemo()
@@ -394,6 +394,9 @@ export function CheckoutPage() {
                   </label>
                   <label className="text-sm">Phone
                     <input required className={fieldClass} value={address.phone} onChange={(event) => set('phone', event.target.value)} autoComplete="tel" />
+                  </label>
+                  <label className="text-sm sm:col-span-2">Email
+                    <input required type="email" className={fieldClass} value={address.email} onChange={(event) => set('email', event.target.value)} autoComplete="email" />
                   </label>
                 </div>
               </section>

@@ -29,7 +29,28 @@ function blank(): ProductInput {
 }
 
 function emptyVariant(): ProductInput['variants'][number] {
-  return { sku: '', color: '', storage: '', ram: '', model: '', priceCentavos: 0, compareAtCentavos: null, costCentavos: null, wholesalePriceCentavos: 0, wholesaleMinQty: 2, stockQty: 0, lowStockThreshold: 2, trackInventory: true, available: true, tint: '#1c3d73' }
+  return {
+    id: `var_draft_${crypto.randomUUID()}`,
+    sku: '',
+    color: '',
+    storage: '',
+    ram: '',
+    model: '',
+    priceCentavos: 0,
+    compareAtCentavos: null,
+    costCentavos: null,
+    wholesalePriceCentavos: 0,
+    wholesaleMinQty: 2,
+    stockQty: 0,
+    lowStockThreshold: 2,
+    trackInventory: true,
+    available: true,
+    tint: '#1c3d73',
+  }
+}
+
+function variantFieldId(variant: ProductInput['variants'][number], index: number, field: string) {
+  return `${field}-${variant.id ?? `idx-${index}`}`
 }
 
 export function ProductEditorPage() {
@@ -82,14 +103,17 @@ export function ProductEditorPage() {
 
   const save = () => {
     const variants = form.variants.map((variant, index) => {
-      const price = pesosToCentavos((document.getElementById(`price-${index}`) as HTMLInputElement | null)?.value ?? '')
-      const compareRaw = (document.getElementById(`compare-${index}`) as HTMLInputElement | null)?.value ?? ''
-      const costRaw = (document.getElementById(`cost-${index}`) as HTMLInputElement | null)?.value ?? ''
+      const price = pesosToCentavos((document.getElementById(variantFieldId(variant, index, 'price')) as HTMLInputElement | null)?.value ?? '')
+      const compareRaw = (document.getElementById(variantFieldId(variant, index, 'compare')) as HTMLInputElement | null)?.value ?? ''
+      const costRaw = (document.getElementById(variantFieldId(variant, index, 'cost')) as HTMLInputElement | null)?.value ?? ''
+      const wholesaleRaw = (document.getElementById(variantFieldId(variant, index, 'wholesale')) as HTMLInputElement | null)?.value ?? ''
+      const wholesale = pesosToCentavos(wholesaleRaw)
       return {
         ...variant,
         priceCentavos: price ?? -1,
         compareAtCentavos: compareRaw.trim() ? pesosToCentavos(compareRaw) : null,
         costCentavos: costRaw.trim() ? pesosToCentavos(costRaw) : null,
+        wholesalePriceCentavos: wholesale ?? variant.wholesalePriceCentavos,
       }
     })
     const images = form.images ?? []
@@ -193,16 +217,29 @@ export function ProductEditorPage() {
           <Panel title="Variants">
             <div className="grid gap-4">
               {form.variants.map((variant, index) => (
-                <div key={variant.id ?? index} className="grid gap-2 rounded-md border border-line p-3 sm:grid-cols-2">
+                <div key={variant.id ?? `idx-${index}`} className="grid gap-2 rounded-md border border-line p-3 sm:grid-cols-2">
+                  <div className="flex items-center justify-between gap-2 sm:col-span-2">
+                    <p className="text-sm font-medium text-ink">Variant {index + 1}</p>
+                    {form.variants.length > 1 ? (
+                      <Button
+                        type="button"
+                        variant="danger"
+                        size="sm"
+                        onClick={() => setForm((current) => (current.variants.length <= 1 ? current : { ...current, variants: current.variants.filter((_, itemIndex) => itemIndex !== index) }))}
+                      >
+                        Remove variant
+                      </Button>
+                    ) : null}
+                  </div>
                   <Field label="SKU"><input className={controlClass()} value={variant.sku} onChange={(event) => updateVariant(setForm, index, { sku: event.target.value })} /></Field>
                   <Field label="Color"><input className={controlClass()} value={variant.color} onChange={(event) => updateVariant(setForm, index, { color: event.target.value })} /></Field>
                   <Field label="Storage"><input className={controlClass()} value={variant.storage} onChange={(event) => updateVariant(setForm, index, { storage: event.target.value })} /></Field>
                   <Field label="RAM"><input className={controlClass()} value={variant.ram} onChange={(event) => updateVariant(setForm, index, { ram: event.target.value })} /></Field>
                   <Field label="Model"><input className={controlClass()} value={variant.model} onChange={(event) => updateVariant(setForm, index, { model: event.target.value })} /></Field>
-                  <Field label="Selling price (PHP)"><input id={`price-${index}`} className={controlClass()} defaultValue={centavosToInput(variant.priceCentavos)} /></Field>
-                  <Field label="Compare-at price" hint="Leave blank unless a genuine reference price exists."><input id={`compare-${index}`} className={controlClass()} defaultValue={variant.compareAtCentavos ? centavosToInput(variant.compareAtCentavos) : ''} /></Field>
-                  <Field label="Cost per item" hint="Administrators only. Hidden from the storefront."><input id={`cost-${index}`} className={controlClass()} defaultValue={variant.costCentavos ? centavosToInput(variant.costCentavos) : ''} /></Field>
-                  <Field label="Wholesale price (PHP)" hint="Wholesale price for buyers who meet the minimum quantity."><input className={controlClass()} value={centavosToInput(variant.wholesalePriceCentavos)} onChange={(event) => updateVariant(setForm, index, { wholesalePriceCentavos: pesosToCentavos(event.target.value) ?? 0 })} /></Field>
+                  <Field label="Selling price (PHP)"><input id={variantFieldId(variant, index, 'price')} className={controlClass()} defaultValue={centavosToInput(variant.priceCentavos)} inputMode="decimal" /></Field>
+                  <Field label="Compare-at price" hint="Leave blank unless a genuine reference price exists."><input id={variantFieldId(variant, index, 'compare')} className={controlClass()} defaultValue={variant.compareAtCentavos ? centavosToInput(variant.compareAtCentavos) : ''} inputMode="decimal" /></Field>
+                  <Field label="Cost per item" hint="Administrators only. Hidden from the storefront."><input id={variantFieldId(variant, index, 'cost')} className={controlClass()} defaultValue={variant.costCentavos ? centavosToInput(variant.costCentavos) : ''} inputMode="decimal" /></Field>
+                  <Field label="Wholesale price (PHP)" hint="Wholesale price for buyers who meet the minimum quantity."><input id={variantFieldId(variant, index, 'wholesale')} className={controlClass()} defaultValue={centavosToInput(variant.wholesalePriceCentavos)} inputMode="decimal" /></Field>
                   <Field label="Wholesale minimum quantity"><input className={controlClass()} type="number" min={1} value={variant.wholesaleMinQty} onChange={(event) => updateVariant(setForm, index, { wholesaleMinQty: Number(event.target.value) })} /></Field>
                   <Field label="Stock"><input className={controlClass()} type="number" value={variant.stockQty} onChange={(event) => updateVariant(setForm, index, { stockQty: Number(event.target.value) })} /></Field>
                   <Field label="Low-stock threshold"><input className={controlClass()} type="number" value={variant.lowStockThreshold} onChange={(event) => updateVariant(setForm, index, { lowStockThreshold: Number(event.target.value) })} /></Field>

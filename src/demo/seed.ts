@@ -14,8 +14,8 @@ import type {
 import { storeAddressSummary, storeBranches } from '../content/branches'
 import { defaultJntRates, defaultLbcRates } from '../domain/shipping'
 
-function address(name: string, phone: string, line1: string): Address {
-  return { name, phone, line1, city: 'Quezon City', region: 'Metro Manila', postal: '1100' }
+function address(name: string, phone: string, line1: string, email = ''): Address {
+  return { name, email, phone, line1, city: 'Quezon City', region: 'Metro Manila', postal: '1100' }
 }
 
 function variant(input: Omit<Variant, 'wholesalePriceCentavos' | 'wholesaleMinQty'>): Variant {

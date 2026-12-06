@@ -131,6 +131,29 @@ export function customerName(state: DemoState, customerId: string): string {
   return state.customers.find((customer) => customer.id === customerId)?.name ?? 'Unknown customer'
 }
 
+export function orderBuyerName(state: DemoState, order: Order): string {
+  const fromOrder = order.shipping.name.trim()
+  if (fromOrder.length >= 2) return fromOrder
+  return customerName(state, order.customerId)
+}
+
+export function orderBuyerEmail(order: Order, customer: Customer | undefined): string {
+  const fromOrder = order.shipping.email.trim()
+  if (fromOrder) return fromOrder
+  return customer?.email.trim() ?? ''
+}
+
+export function orderBuyerPhone(order: Order, customer: Customer | undefined): string {
+  const fromOrder = order.shipping.phone.trim()
+  if (fromOrder) return fromOrder
+  return customer?.phone.trim() ?? ''
+}
+
+function isPlausibleEmail(email: string): boolean {
+  const trimmed = email.trim()
+  return trimmed.length >= 5 && trimmed.includes('@') && trimmed.includes('.')
+}
+
 export function matchOrderTab(order: Order, tab: OrderTab): boolean {
   if (tab === 'all') return true
   if (tab === 'open') return order.orderStatus === 'open'
@@ -1046,6 +1069,7 @@ export function placeCheckout(state: DemoState, request: CheckoutRequest, at: st
   if (!customer) return fail('A customer record is required to place this order.')
   if (request.deliveryMethod === 'store_pickup' && !state.settings.pickupEnabled) return fail('Store pickup is not available.')
   if (request.shipping.name.trim().length < 2 || request.shipping.phone.trim().length < 7) return fail('Enter the name and phone for this order.')
+  if (!isPlausibleEmail(request.shipping.email)) return fail('Enter a valid email for this order.')
   if (request.deliveryMethod !== 'store_pickup' && request.shipping.line1.trim().length < 3) return fail('Enter a delivery address.')
   if (request.deliveryMethod !== 'store_pickup' && request.shipping.city.trim().length < 2) return fail('Enter the delivery city.')
   if (request.deliveryMethod === 'store_pickup' && request.shipping.line1.trim().length < 3) return fail('Choose a pickup branch.')

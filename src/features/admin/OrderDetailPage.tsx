@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { DeviceArt } from '../../components/DeviceArt'
 import { FulfillmentBadge, OrderBadge, PaymentBadge, ShipmentBadge, deliveryLabel, shipmentLabel } from '../../components/admin/status'
 import { Button, Dialog, Field, PageHeader, Panel, controlClass, pesosToCentavos } from '../../components/admin/ui'
-import { customerName, formatDateTime, formatMoney, netPaid, outstanding } from '../../domain/commerce'
+import { formatDateTime, formatMoney, netPaid, orderBuyerEmail, orderBuyerName, orderBuyerPhone, outstanding } from '../../domain/commerce'
 import type { ShipmentStatus } from '../../domain/types'
 import { useDemo } from '../../demo/DemoProvider'
 import { shippingZones } from '../../domain/shipping'
@@ -157,9 +157,9 @@ export function OrderDetailPage() {
         </div>
         <div className="grid content-start gap-4">
           <Panel title="Customer">
-            <p className="text-sm font-medium">{customerName(state, order.customerId)}</p>
-            <p className="text-sm text-muted">{customer?.email}</p>
-            <p className="text-sm text-muted">{customer?.phone}</p>
+            <p className="text-sm font-medium">{orderBuyerName(state, order)}</p>
+            {orderBuyerEmail(order, customer) ? <p className="text-sm text-muted">{orderBuyerEmail(order, customer)}</p> : null}
+            {orderBuyerPhone(order, customer) ? <p className="text-sm text-muted">{orderBuyerPhone(order, customer)}</p> : null}
             {customer ? <Link className="mt-2 inline-block text-sm text-brand" to={`/admin/customers/${customer.id}`}>Open profile</Link> : null}
           </Panel>
           <Panel title="Shipping">
@@ -235,10 +235,12 @@ export function OrderDetailPage() {
   )
 }
 
-function AddressBlock({ address }: { address: { name: string; phone: string; line1: string; city: string; region: string; postal: string } }) {
+function AddressBlock({ address }: { address: { name: string; email?: string; phone: string; line1: string; city: string; region: string; postal: string } }) {
   return (
     <p className="text-sm">
-      {address.name}<br />{address.line1}<br />{address.city}, {address.region} {address.postal}<br />{address.phone}
+      {address.name}
+      {address.email?.trim() ? <><br />{address.email}</> : null}
+      <br />{address.line1}<br />{address.city}, {address.region} {address.postal}<br />{address.phone}
     </p>
   )
 }

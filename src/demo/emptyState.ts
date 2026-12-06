@@ -55,7 +55,7 @@ export function createEmptyState(): DemoState {
         kind: 'retail',
         registeredAt: '2026-01-01T00:00:00.000Z',
         notes: [],
-        address: { name: '', phone: '', line1: '', city: '', region: '', postal: '' },
+        address: { name: '', email: '', phone: '', line1: '', city: '', region: '', postal: '' },
       },
       {
         id: 'cus_wholesale',
@@ -65,7 +65,7 @@ export function createEmptyState(): DemoState {
         kind: 'wholesale',
         registeredAt: '2026-01-01T00:00:00.000Z',
         notes: [],
-        address: { name: '', phone: '', line1: '', city: '', region: '', postal: '' },
+        address: { name: '', email: '', phone: '', line1: '', city: '', region: '', postal: '' },
       },
     ],
     orders: [],
