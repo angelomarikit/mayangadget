@@ -17,6 +17,7 @@ import type {
   Variant,
 } from './types'
 import { ACTOR } from './types'
+import { resolveProductCollectionIds } from './catalog'
 import { courierFee, type ShippingZone } from './shipping'
 
 export function formatMoney(centavos: number): string {
@@ -620,17 +621,19 @@ function toVariant(input: ProductInput['variants'][number], previous?: Product['
 export function saveProduct(state: DemoState, input: ProductInput, productId: string | null, at: string): MutationResult {
   const problem = validateProduct(state, input, productId ?? undefined)
   if (problem) return fail(problem)
+  const category = input.category.trim() || 'Accessories'
+  const collectionIds = resolveProductCollectionIds(state, category, input.collectionIds)
   if (productId === null) {
     const product: Product = {
       id: `prd_${crypto.randomUUID()}`,
       title: input.title.trim(),
       description: input.description.trim(),
       brand: input.brand.trim() || 'Apple',
-      category: input.category.trim() || 'Accessories',
+      category,
       tags: input.tags,
       specs: input.specs.filter((spec) => spec.label.trim() && spec.value.trim()),
       status: input.status,
-      collectionIds: input.collectionIds,
+      collectionIds,
       seoTitle: input.title.trim(),
       seoDescription: input.description.trim(),
       slug: productSlugFromInput(input),
@@ -668,9 +671,9 @@ export function saveProduct(state: DemoState, input: ProductInput, productId: st
       }
     }
     const collections = next.collections.map((collection) =>
-      input.collectionIds.includes(collection.id) && !collection.productIds.includes(product.id)
+      collectionIds.includes(collection.id) && !collection.productIds.includes(product.id)
         ? { ...collection, productIds: [...collection.productIds, product.id] }
-        : { ...collection, productIds: collection.productIds.filter((id) => id !== product.id || input.collectionIds.includes(collection.id)) },
+        : { ...collection, productIds: collection.productIds.filter((id) => id !== product.id || collectionIds.includes(collection.id)) },
     )
     return ok({ ...next, collections }, 'Product created.')
   }
@@ -708,11 +711,11 @@ export function saveProduct(state: DemoState, input: ProductInput, productId: st
     title: input.title.trim(),
     description: input.description.trim(),
     brand: input.brand.trim() || 'Apple',
-    category: input.category.trim() || 'Accessories',
+    category,
     tags: input.tags,
     specs: input.specs.filter((spec) => spec.label.trim() && spec.value.trim()),
     status: input.status,
-    collectionIds: input.collectionIds,
+    collectionIds,
     seoTitle: input.title.trim(),
     seoDescription: input.description.trim(),
     slug: productSlugFromInput(input),
@@ -723,7 +726,7 @@ export function saveProduct(state: DemoState, input: ProductInput, productId: st
   const products = nextState.products.map((item) => (item.id === productId ? product : item))
   const collections = nextState.collections.map((collection) => {
     const has = collection.productIds.includes(product.id)
-    const should = input.collectionIds.includes(collection.id)
+    const should = collectionIds.includes(collection.id)
     if (should && !has) return { ...collection, productIds: [...collection.productIds, product.id] }
     if (!should && has) return { ...collection, productIds: collection.productIds.filter((id) => id !== product.id) }
     return collection

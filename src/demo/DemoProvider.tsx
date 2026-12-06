@@ -321,9 +321,40 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     if (!isSupabaseConfigured() || !auth.session || !auth.isAdmin) return
     if (saveTimer.current) window.clearTimeout(saveTimer.current)
     saveTimer.current = window.setTimeout(() => {
-      void saveStoreStateToSupabase(state).catch(() => undefined)
+      void saveStoreStateToSupabase(state).catch(() => {
+        setToasts((current) => [
+          ...current,
+          {
+            id: crypto.randomUUID(),
+            message: 'Could not sync to the database. The live store may be missing your latest catalog changes.',
+            tone: 'error',
+          },
+        ])
+      })
     }, 800)
   }, [state, hydrated, auth.session, auth.isAdmin])
+
+  useEffect(() => {
+    if (!isSupabaseConfigured() || !hydrated || auth.loading) return
+    if (auth.session && auth.isAdmin) return
+    const reload = () => {
+      void loadStoreStateFromSupabase(false)
+        .then((remote) => {
+          if (!remote) return
+          setState((current) => ({
+            ...remote,
+            sectionDraft: ensureFeedbackPhotos(remote.sectionDraft),
+            sectionPublished: ensureFeedbackPhotos(remote.sectionPublished),
+            cart: current.cart,
+            cartChannel: current.cartChannel,
+            checkoutReceipts: current.checkoutReceipts,
+          }))
+        })
+        .catch(() => undefined)
+    }
+    window.addEventListener('focus', reload)
+    return () => window.removeEventListener('focus', reload)
+  }, [hydrated, auth.loading, auth.session, auth.isAdmin])
 
   const api = useMemo<DemoApi>(() => {
     const notify = (message: string, tone: 'ok' | 'error' = 'ok') => {
@@ -343,6 +374,12 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       return result
     }
     const at = () => new Date().toISOString()
+    const pushCatalog = (next: DemoState) => {
+      if (!isSupabaseConfigured() || !auth.session || !auth.isAdmin) return
+      void saveStoreStateToSupabase(next).catch(() => {
+        notify('Could not sync to the database. The live store may not show this product yet.', 'error')
+      })
+    }
     return {
       reset: () => {
         sessionStorage.removeItem(STORAGE_KEY)
@@ -367,9 +404,17 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       archive: (orderIds) => apply((current) => archiveOrders(current, orderIds, at())),
       unarchive: (orderId) => apply((current) => unarchiveOrder(current, orderId, at())),
       addNote: (orderId, body) => apply((current) => addOrderNote(current, orderId, body, at())),
-      saveProduct: (input, id) => apply((current) => saveProduct(current, input, id, at())),
+      saveProduct: (input, id) => {
+        const result = apply((current) => saveProduct(current, input, id, at()))
+        if (result.ok) pushCatalog(result.state)
+        return result
+      },
       adjustInventory: (input) => apply((current) => adjustInventory(current, { ...input, at: at() })),
-      saveCollection: (input) => apply((current) => saveCollection(current, input)),
+      saveCollection: (input) => {
+        const result = apply((current) => saveCollection(current, input))
+        if (result.ok) pushCatalog(result.state)
+        return result
+      },
       setSections: (sections) => apply((current) => replaceSectionDraft(current, sections)),
       publishSections: () => apply((current) => publishSections(current)),
       discardSections: () => apply((current) => discardSectionDraft(current)),

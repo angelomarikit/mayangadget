@@ -17,7 +17,7 @@ function blank(): ProductInput {
     category: 'Smartphones',
     tags: [],
     specs: [{ label: '', value: '' }],
-    status: 'draft',
+    status: 'active',
     collectionIds: [],
     seoTitle: '',
     seoDescription: '',
@@ -191,6 +191,7 @@ export function ProductEditorPage() {
               </div>
               <fieldset>
                 <legend className="mb-1 text-sm font-medium">Collections</legend>
+                <p className="mb-2 text-xs text-muted">If none are selected, the product is added to the collection that matches its category.</p>
                 <div className="grid gap-1">
                   {state.collections.map((collection) => (
                     <label key={collection.id} className="flex items-center gap-2 text-sm">
@@ -259,7 +260,7 @@ export function ProductEditorPage() {
               <option value="archived">Archived</option>
             </select>
           </Field>
-          <p className="mt-3 text-xs text-muted">Active products can appear on the storefront preview. Archiving does not delete order history.</p>
+          <p className="mt-3 text-xs text-muted">Only Active products appear on the live store. Draft hides them from customers; archiving does not delete order history.</p>
         </Panel>
       </div>
     </div>

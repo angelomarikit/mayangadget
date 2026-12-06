@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { CustomerMoments, FiveStars } from './CustomerMoments'
 import { StoreChrome } from './StoreChrome'
 import { DeviceArt } from '../../components/DeviceArt'
+import { resolveSectionProducts } from '../../domain/catalog'
 import { formatMoney } from '../../domain/commerce'
 import { placeholderPhonePhoto } from './phonePhotos'
 import type { DeviceKind, Product, SectionBlock } from '../../domain/types'
@@ -305,8 +306,7 @@ export function StorefrontPreview({
           )
         }
         if (section.key === 'featuredProducts' || section.key === 'latestArrivals') {
-          const ids = section.productIds
-          const ordered = ids.length ? ids.flatMap((id) => active.filter((product) => product.id === id)) : active
+          const ordered = resolveSectionProducts(active, section.productIds)
           const products = ordered.filter((product) => {
             if (headerSearch.trim()) {
               const q = headerSearch.trim().toLowerCase()

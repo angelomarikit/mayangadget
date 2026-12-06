@@ -9,6 +9,7 @@ import { shippingZones, suggestZone, type ShippingZone } from '../../domain/ship
 import { readImageFile } from '../../lib/readImage'
 import { collectionCover } from '../../content/collectionCovers'
 import { placeholderPhonePhoto } from './phonePhotos'
+import { productsInCollection } from '../../domain/catalog'
 import { StoreChrome } from './StoreChrome'
 
 function shot(product: Product) {
@@ -88,7 +89,7 @@ export function CollectionDetailPage() {
   const collection = state.collections.find((item) => item.slug === slug && item.published)
   const products = useMemo(() => {
     if (!collection) return []
-    const rows = collection.productIds.flatMap((id) => state.products.filter((product) => product.id === id && product.status === 'active'))
+    const rows = productsInCollection(state, collection)
     return [...rows].sort((a, b) => {
       if (sort === 'price') return (priceOf(a) ?? 0) - (priceOf(b) ?? 0)
       if (sort === 'price-desc') return (priceOf(b) ?? 0) - (priceOf(a) ?? 0)
