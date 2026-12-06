@@ -33,7 +33,7 @@ import { createEmptyState } from './emptyState'
 import { createSeed } from './seed'
 import { useAuth } from '../auth/AuthProvider'
 import { isSupabaseConfigured } from '../lib/supabase/client'
-import { describeSupabaseError } from '../lib/supabase/errors'
+import { describeSupabaseError, shouldAnnounceSyncFailure } from '../lib/supabase/errors'
 import { loadStoreStateFromSupabase, pushPlacedOrder, saveCatalogToSupabase, saveStoreStateToSupabase } from '../lib/supabase/storeState'
 
 const STORAGE_KEY = 'mayan-gadget-v5'
@@ -321,10 +321,15 @@ export function DemoProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!hydrated) return
     sessionStorage.setItem(STORAGE_KEY, JSON.stringify(state))
-    if (!isSupabaseConfigured() || !auth.session || !auth.isAdmin) return
+    if (!auth.session || !auth.isAdmin) {
+      if (saveTimer.current) window.clearTimeout(saveTimer.current)
+      return
+    }
+    if (!isSupabaseConfigured()) return
     if (saveTimer.current) window.clearTimeout(saveTimer.current)
     saveTimer.current = window.setTimeout(() => {
       void saveStoreStateToSupabase(state).catch((error) => {
+        if (!shouldAnnounceSyncFailure(error)) return
         setToasts((current) => [
           ...current,
           {
@@ -335,6 +340,9 @@ export function DemoProvider({ children }: { children: ReactNode }) {
         ])
       })
     }, 800)
+    return () => {
+      if (saveTimer.current) window.clearTimeout(saveTimer.current)
+    }
   }, [state, hydrated, auth.session, auth.isAdmin])
 
   useEffect(() => {
@@ -380,6 +388,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     const pushCatalog = (next: DemoState) => {
       if (!isSupabaseConfigured() || !auth.session || !auth.isAdmin) return
       void saveCatalogToSupabase(next).catch((error) => {
+        if (!shouldAnnounceSyncFailure(error)) return
         notify(`Could not sync catalog: ${describeSupabaseError(error)}`, 'error')
       })
     }

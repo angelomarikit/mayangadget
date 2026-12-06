@@ -16,15 +16,17 @@ function enqueuePersist(task: () => Promise<void>): Promise<void> {
   return persistQueue
 }
 
+/** Drop queued sync work after logout so stale jobs do not hit the API without a session. */
+export function cancelPendingPersist() {
+  persistQueue = Promise.resolve()
+}
+
 async function requireAdminSession() {
   const db = supabase()
-  if (!db) return null
+  if (!db) return false
   const { data, error: sessionError } = await db.auth.getSession()
   if (sessionError) throw sessionError
-  if (!data.session) {
-    throw new Error('You are not signed in. Open /admin/login, sign in, then save again.')
-  }
-  return db
+  return Boolean(data.session)
 }
 
 export async function saveStoreStateToSupabase(state: Parameters<typeof persistDemoState>[0]) {

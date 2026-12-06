@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { Session, User } from '@supabase/supabase-js'
-import { fetchIsAdmin } from '../lib/supabase/storeState'
+import { cancelPendingPersist, fetchIsAdmin } from '../lib/supabase/storeState'
 import { isSupabaseConfigured, supabase } from '../lib/supabase/client'
 
 interface AuthContextValue {
@@ -80,6 +80,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return null
     },
     signOut: async () => {
+      cancelPendingPersist()
       const db = supabase()
       if (db) await db.auth.signOut()
     },
