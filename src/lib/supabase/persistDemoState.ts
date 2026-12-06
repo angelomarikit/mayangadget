@@ -194,17 +194,41 @@ async function persistCatalog(state: DemoState) {
     }
   }
 
+  const keepProductIds = new Set(state.products.map((product) => product.id))
+  const { data: existingProducts } = await db.from('products').select('id')
+  const removeProductIds = (existingProducts ?? []).map((row) => row.id).filter((id) => !keepProductIds.has(id))
+  if (removeProductIds.length) {
+    const { error: removeProductsError } = await db.from('products').delete().in('id', removeProductIds)
+    if (removeProductsError) throw removeProductsError
+  }
+
   for (const collection of state.collections) {
-    await db.from('product_collections').delete().eq('collection_id', collection.id)
-    if (collection.productIds.length) {
-      const { error } = await db.from('product_collections').insert(
-        collection.productIds.map((productId, sortOrder) => ({
+    const productIds = [...new Set(collection.productIds)]
+    if (productIds.length) {
+      const { error: upsertError } = await db.from('product_collections').upsert(
+        productIds.map((productId, sortOrder) => ({
           collection_id: collection.id,
           product_id: productId,
           sort_order: sortOrder,
         })),
+        { onConflict: 'collection_id,product_id' },
       )
-      if (error) throw error
+      if (upsertError) throw upsertError
+    }
+    const keep = new Set(productIds)
+    const { data: existingLinks, error: selectError } = await db
+      .from('product_collections')
+      .select('product_id')
+      .eq('collection_id', collection.id)
+    if (selectError) throw selectError
+    const removeProductIds = (existingLinks ?? []).map((row) => row.product_id).filter((id) => !keep.has(id))
+    if (removeProductIds.length) {
+      const { error: removeError } = await db
+        .from('product_collections')
+        .delete()
+        .eq('collection_id', collection.id)
+        .in('product_id', removeProductIds)
+      if (removeError) throw removeError
     }
   }
 }

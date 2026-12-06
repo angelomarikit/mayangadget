@@ -17,7 +17,7 @@ import type {
   Variant,
 } from './types'
 import { ACTOR } from './types'
-import { resolveProductCollectionIds } from './catalog'
+import { resolveProductCollectionIds, uniqueIds } from './catalog'
 import { courierFee, type ShippingZone } from './shipping'
 
 export function formatMoney(centavos: number): string {
@@ -670,11 +670,13 @@ export function saveProduct(state: DemoState, input: ProductInput, productId: st
         ),
       }
     }
-    const collections = next.collections.map((collection) =>
-      collectionIds.includes(collection.id) && !collection.productIds.includes(product.id)
-        ? { ...collection, productIds: [...collection.productIds, product.id] }
-        : { ...collection, productIds: collection.productIds.filter((id) => id !== product.id || collectionIds.includes(collection.id)) },
-    )
+    const collections = next.collections.map((collection) => {
+      const should = collectionIds.includes(collection.id)
+      const has = collection.productIds.includes(product.id)
+      if (should && !has) return { ...collection, productIds: uniqueIds([...collection.productIds, product.id]) }
+      if (!should && has) return { ...collection, productIds: collection.productIds.filter((id) => id !== product.id) }
+      return { ...collection, productIds: uniqueIds(collection.productIds) }
+    })
     return ok({ ...next, collections }, 'Product created.')
   }
   const current = state.products.find((product) => product.id === productId)
@@ -727,11 +729,28 @@ export function saveProduct(state: DemoState, input: ProductInput, productId: st
   const collections = nextState.collections.map((collection) => {
     const has = collection.productIds.includes(product.id)
     const should = collectionIds.includes(collection.id)
-    if (should && !has) return { ...collection, productIds: [...collection.productIds, product.id] }
+    if (should && !has) return { ...collection, productIds: uniqueIds([...collection.productIds, product.id]) }
     if (!should && has) return { ...collection, productIds: collection.productIds.filter((id) => id !== product.id) }
-    return collection
+    return { ...collection, productIds: uniqueIds(collection.productIds) }
   })
   return ok({ ...nextState, products, collections }, 'Product saved.')
+}
+
+export function deleteProduct(state: DemoState, productId: string): MutationResult {
+  const product = state.products.find((item) => item.id === productId)
+  if (!product) return fail('Product was not found.')
+  const onOrder = state.orders.some((order) => order.items.some((item) => item.productId === productId))
+  if (onOrder) return fail('This product is on an order. Set status to Archived instead of deleting.')
+  const products = state.products.filter((item) => item.id !== productId)
+  const collections = state.collections.map((collection) => ({
+    ...collection,
+    productIds: uniqueIds(collection.productIds.filter((id) => id !== productId)),
+  }))
+  const movements = state.movements.filter((movement) => {
+    const variantIds = new Set(product.variants.map((variant) => variant.id))
+    return !variantIds.has(movement.variantId)
+  })
+  return ok({ ...state, products, collections, movements }, 'Product deleted.')
 }
 
 export function adjustInventory(
@@ -784,21 +803,23 @@ export function saveCollection(
       image: input.image.trim(),
       tint: input.tint,
       published: input.published,
-      productIds: input.productIds,
+      productIds: uniqueIds(input.productIds),
       seoTitle: input.seoTitle.trim() || input.title.trim(),
       seoDescription: input.seoDescription.trim(),
     }
+    const assignedIds = uniqueIds(input.productIds)
     const products = state.products.map((product) =>
-      input.productIds.includes(product.id)
+      assignedIds.includes(product.id)
         ? { ...product, collectionIds: Array.from(new Set([...product.collectionIds, collection.id])) }
         : product,
     )
     return ok({ ...state, collections: [collection, ...state.collections], products }, 'Collection created.')
   }
+  const assignedIds = uniqueIds(input.productIds)
   const products = state.products.map((product) => {
-    const assigned = input.productIds.includes(product.id)
+    const assigned = assignedIds.includes(product.id)
     const ids = product.collectionIds.filter((id) => id !== input.id)
-    return { ...product, collectionIds: assigned ? [...ids, input.id!] : ids }
+    return { ...product, collectionIds: assigned ? uniqueIds([...ids, input.id!]) : ids }
   })
   return ok(
     {
@@ -812,7 +833,7 @@ export function saveCollection(
               description: input.description.trim(),
               slug,
               published: input.published,
-              productIds: input.productIds,
+              productIds: assignedIds,
               seoTitle: input.seoTitle.trim() || input.title.trim(),
               seoDescription: input.seoDescription.trim(),
               image: input.image.trim(),

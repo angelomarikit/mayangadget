@@ -18,6 +18,7 @@ import {
   recordPartialPayment,
   recordRefund,
   saveCollection,
+  deleteProduct,
   saveProduct,
   setFulfillmentHold,
   unarchiveOrder,
@@ -59,6 +60,7 @@ interface DemoApi {
   unarchive: (orderId: string) => void
   addNote: (orderId: string, body: string) => void
   saveProduct: (input: ProductInput, id: string | null) => MutationResult
+  deleteProduct: (productId: string) => MutationResult
   adjustInventory: (input: { variantId: string; delta: number; reason: string; idempotencyKey: string }) => MutationResult
   saveCollection: (input: Parameters<typeof saveCollection>[1]) => MutationResult
   setSections: (sections: SectionBlock[]) => void
@@ -407,6 +409,11 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       addNote: (orderId, body) => apply((current) => addOrderNote(current, orderId, body, at())),
       saveProduct: (input, id) => {
         const result = apply((current) => saveProduct(current, input, id, at()))
+        if (result.ok) pushCatalog(result.state)
+        return result
+      },
+      deleteProduct: (productId) => {
+        const result = apply((current) => deleteProduct(current, productId))
         if (result.ok) pushCatalog(result.state)
         return result
       },

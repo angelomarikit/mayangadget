@@ -1,5 +1,9 @@
 import type { Collection, DemoState, Product } from './types'
 
+export function uniqueIds(ids: string[]): string[] {
+  return [...new Set(ids.filter(Boolean))]
+}
+
 const categoryCollectionId: Record<string, string> = {
   Smartphones: 'col_phones',
   Tablets: 'col_tablets',

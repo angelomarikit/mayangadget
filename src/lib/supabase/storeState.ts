@@ -9,26 +9,36 @@ export async function loadStoreStateFromSupabase(admin: boolean) {
   return fetchDemoState(admin)
 }
 
-export async function saveStoreStateToSupabase(state: Parameters<typeof persistDemoState>[0]) {
+let persistQueue: Promise<void> = Promise.resolve()
+
+function enqueuePersist(task: () => Promise<void>): Promise<void> {
+  persistQueue = persistQueue.then(task, task)
+  return persistQueue
+}
+
+async function requireAdminSession() {
   const db = supabase()
-  if (!db) return
+  if (!db) return null
   const { data, error: sessionError } = await db.auth.getSession()
   if (sessionError) throw sessionError
   if (!data.session) {
     throw new Error('You are not signed in. Open /admin/login, sign in, then save again.')
   }
-  return persistDemoState(state)
+  return db
+}
+
+export async function saveStoreStateToSupabase(state: Parameters<typeof persistDemoState>[0]) {
+  return enqueuePersist(async () => {
+    if (!(await requireAdminSession())) return
+    await persistDemoState(state)
+  })
 }
 
 export async function saveCatalogToSupabase(state: Parameters<typeof persistCatalogState>[0]) {
-  const db = supabase()
-  if (!db) return
-  const { data, error: sessionError } = await db.auth.getSession()
-  if (sessionError) throw sessionError
-  if (!data.session) {
-    throw new Error('You are not signed in. Open /admin/login, sign in, then save again.')
-  }
-  return persistCatalogState(state)
+  return enqueuePersist(async () => {
+    if (!(await requireAdminSession())) return
+    await persistCatalogState(state)
+  })
 }
 
 export async function fetchIsAdmin(userId: string): Promise<boolean | 'error'> {

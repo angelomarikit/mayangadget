@@ -149,8 +149,12 @@ export async function fetchDemoState(admin: boolean): Promise<DemoState> {
   const collectionIdsByProduct = new Map<string, string[]>()
   const productIdsByCollection = new Map<string, string[]>()
   for (const row of productCollectionsRes.data ?? []) {
-    collectionIdsByProduct.set(row.product_id, [...(collectionIdsByProduct.get(row.product_id) ?? []), row.collection_id])
-    productIdsByCollection.set(row.collection_id, [...(productIdsByCollection.get(row.collection_id) ?? []), row.product_id])
+    const productCollections = new Set(collectionIdsByProduct.get(row.product_id) ?? [])
+    productCollections.add(row.collection_id)
+    collectionIdsByProduct.set(row.product_id, [...productCollections])
+    const collectionProducts = new Set(productIdsByCollection.get(row.collection_id) ?? [])
+    collectionProducts.add(row.product_id)
+    productIdsByCollection.set(row.collection_id, [...collectionProducts])
   }
 
   const products: Product[] = (productsRes.data ?? []).map((row) => {
